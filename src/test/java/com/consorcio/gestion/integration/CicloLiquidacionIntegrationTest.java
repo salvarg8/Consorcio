@@ -115,4 +115,77 @@ class CicloLiquidacionIntegrationTest extends IntegrationTestBase {
         pagoPendienteService.marcarVencidos();
         assertEquals("VENCIDO", em.createQuery(estado).setParameter("id", id).getSingleResult().toString());
     }
+
+    private long generarMes(YearMonth mes) throws Exception {
+        return data(post(adminA, url("/generar"), Map.of("periodo", mes.toString(), "gastoComunMes", 1000))
+                .andExpect(status().isCreated())).get("id").asLong();
+    }
+
+    private void publicarMes(YearMonth mes, boolean conPagos) throws Exception {
+        post(adminA, url("/" + generarMes(mes) + "/publicar"), Map.of("generarPagosPendientes", conPagos))
+                .andExpect(status().isOk());
+    }
+
+    private void esperarCargosDeUnidadA(YearMonth mes, double multas, double reservas) throws Exception {
+        for (JsonNode detalle : data(get(adminA, url("/" + mes)).andExpect(status().isOk())).get("detalles")) {
+            if (detalle.get("unidadFuncionalId").asLong() == unidadA.getId()) {
+                assertEquals(multas, detalle.get("totalInfraccionesMes").asDouble());
+                assertEquals(reservas, detalle.get("totalAmenitiesMes").asDouble());
+            }
+        }
+    }
+
+    @Test
+    void loCargadoDespuesDePublicarSeCobraUnaSolaVezEnLaSiguiente() throws Exception {
+        YearMonth mes = YearMonth.from(hoy);
+        multar(300);
+        publicarMes(mes, true);
+
+        long tardia = multar(200);
+        long reserva = data(post(adminA, "/reservations", Map.of("unidadFuncionalId", unidadA.getId(),
+                "amenityId", amenityA.getId(), "fecha", hoy, "horaInicio", "23:00", "horaFin", "23:30"))
+                .andExpect(status().isCreated())).get("id").asLong();
+        patch(adminA, "/reservations/" + reserva + "/confirm").andExpect(status().isOk());
+
+        publicarMes(mes.plusMonths(1), true);
+        esperarCargosDeUnidadA(mes, 300, 0);
+        esperarCargosDeUnidadA(mes.plusMonths(1), 200, 1500);
+        get(adminA, "/infractions/" + tardia)
+                .andExpect(jsonPath("$.data.periodoLiquidado").value(mes.plusMonths(1).toString()));
+
+        generarMes(mes.plusMonths(2));
+        esperarCargosDeUnidadA(mes.plusMonths(2), 0, 0);
+    }
+
+    @Test
+    void lasMultasDeUnMesSinPublicarQuedanParaSuPropiaLiquidacion() throws Exception {
+        YearMonth mes = YearMonth.from(hoy);
+        multar(300);
+        generarMes(mes);
+        generarMes(mes.plusMonths(1));
+        esperarCargosDeUnidadA(mes, 300, 0);
+        esperarCargosDeUnidadA(mes.plusMonths(1), 0, 0);
+    }
+
+    @Test
+    void publicadaSinPagosNoSeCobraDosVecesYLaMultaSeSaldaAMano() throws Exception {
+        YearMonth mes = YearMonth.from(hoy);
+        long multa = multar(300);
+        publicarMes(mes, false);
+        generarMes(mes.plusMonths(1));
+        esperarCargosDeUnidadA(mes.plusMonths(1), 0, 0);
+        get(adminA, "/infractions/" + multa).andExpect(jsonPath("$.data.seSaldaConExpensas").value(false));
+        cambiarMulta(multa, "PAGADA").andExpect(status().isOk());
+    }
+
+    @Test
+    void lasPublicacionesAnterioresAlVinculoNoArrastranCargos() throws Exception {
+        YearMonth mes = YearMonth.from(hoy);
+        publicarMes(mes, true);
+        tx.executeWithoutResult(s -> em.createQuery("UPDATE LiquidacionMensual l SET l.cargosVinculados = null "
+                + "WHERE l.consorcio.id = :id").setParameter("id", consorcioA.getId()).executeUpdate());
+        multar(300);
+        generarMes(mes.plusMonths(1));
+        esperarCargosDeUnidadA(mes.plusMonths(1), 0, 0);
+    }
 }

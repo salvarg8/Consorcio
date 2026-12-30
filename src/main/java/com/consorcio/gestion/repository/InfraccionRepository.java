@@ -9,7 +9,6 @@ import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
-import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
@@ -29,19 +28,9 @@ public interface InfraccionRepository extends JpaRepository<Infraccion, Long>, J
             + "AND (i.unidadFuncional.propietario.id = :usuarioId OR i.unidadFuncional.inquilino.id = :usuarioId)")
     Page<Infraccion> findDelUsuario(@Param("usuarioId") Long usuarioId, @Param("consorcioId") Long consorcioId, Pageable pageable);
 
-    List<Infraccion> findByUnidadFuncionalIdAndFechaBetweenAndEstado(
-            Long unidadId, LocalDate desde, LocalDate hasta, EstadoInfraccion estado);
+    @Query("SELECT i FROM Infraccion i WHERE i.unidadFuncional.consorcio.id = :consorcioId "
+            + "AND i.estado = EstadoInfraccion.PENDIENTE AND i.liquidacionUnidad IS NULL AND i.fecha <= :hasta")
+    List<Infraccion> findSinLiquidar(@Param("consorcioId") Long consorcioId, @Param("hasta") LocalDate hasta);
 
     List<Infraccion> findByLiquidacionUnidadIdAndEstado(Long liquidacionUnidadId, EstadoInfraccion estado);
-
-    @Query("SELECT COALESCE(SUM(i.montoPenalizacion), 0) FROM Infraccion i " +
-            "WHERE i.unidadFuncional.id = :unidadId " +
-            "AND i.fecha BETWEEN :startDate AND :endDate " +
-            "AND i.estado = :estado")
-    BigDecimal sumTotalForUnitInPeriod(
-            @Param("unidadId") Long unidadId,
-            @Param("startDate") LocalDate startDate,
-            @Param("endDate") LocalDate endDate,
-            @Param("estado") EstadoInfraccion estado
-    );
 }

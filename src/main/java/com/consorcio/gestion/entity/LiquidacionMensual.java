@@ -57,6 +57,10 @@ public class LiquidacionMensual {
     @Column(nullable = false)
     private EstadoLiquidacion estado;
 
+    /** true si al publicar se vincularon las multas y reservas incluidas; en las publicaciones viejas es null. */
+    @Column(name = "cargos_vinculados")
+    private Boolean cargosVinculados;
+
     @OneToMany(mappedBy = "liquidacionMensual", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
     @Builder.Default
     private List<LiquidacionUnidad> liquidacionesUnidad = new ArrayList<>();

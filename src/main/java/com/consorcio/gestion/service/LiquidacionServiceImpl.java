@@ -4,14 +4,14 @@ import com.consorcio.gestion.dto.LiquidacionMensualResponseDTO;
 import com.consorcio.gestion.dto.LiquidacionResumenDTO;
 import com.consorcio.gestion.dto.LiquidacionUnidadResponseDTO;
 import com.consorcio.gestion.entity.Consorcio;
+import com.consorcio.gestion.entity.Infraccion;
 import com.consorcio.gestion.entity.LiquidacionMensual;
 import com.consorcio.gestion.entity.LiquidacionUnidad;
 import com.consorcio.gestion.entity.PagoPendiente;
+import com.consorcio.gestion.entity.ReservaAmenity;
 import com.consorcio.gestion.entity.UnidadFuncional;
-import com.consorcio.gestion.enums.EstadoInfraccion;
 import com.consorcio.gestion.enums.EstadoLiquidacion;
 import com.consorcio.gestion.enums.EstadoPago;
-import com.consorcio.gestion.enums.EstadoReserva;
 import com.consorcio.gestion.exception.BusinessException;
 import com.consorcio.gestion.exception.ResourceNotFoundException;
 import com.consorcio.gestion.repository.ConsorcioRepository;
@@ -30,8 +30,11 @@ import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 @Service
@@ -40,6 +43,18 @@ public class LiquidacionServiceImpl implements LiquidacionService {
 
     private static final int DIA_VENCIMIENTO = 10;
     private static final BigDecimal TOLERANCIA_COEFICIENTES = new BigDecimal("0.000001");
+
+    /** Multas y reservas que todavía no se cobraron, agrupadas por id de unidad. */
+    private record Cargos(Map<Long, List<Infraccion>> infracciones, Map<Long, List<ReservaAmenity>> reservas) {
+
+        List<Infraccion> infraccionesDe(UnidadFuncional unidad) {
+            return infracciones.getOrDefault(unidad.getId(), List.of());
+        }
+
+        List<ReservaAmenity> reservasDe(UnidadFuncional unidad) {
+            return reservas.getOrDefault(unidad.getId(), List.of());
+        }
+    }
 
     private final LiquidacionMensualRepository liquidacionMensualRepository;
     private final LiquidacionUnidadRepository liquidacionUnidadRepository;
@@ -58,7 +73,7 @@ public class LiquidacionServiceImpl implements LiquidacionService {
 
         Consorcio consorcio = consorcioRepository.findById(consorcioId)
                 .orElseThrow(() -> new ResourceNotFoundException("Consorcio no encontrado"));
-        List<LiquidacionUnidad> detalles = calcular(periodo, gastoComunMes, consorcioId);
+        List<LiquidacionUnidad> detalles = calcular(gastoComunMes, consorcioId, buscarCargos(periodo, consorcioId));
 
         LiquidacionMensual liquidacion = liquidacionMensualRepository.save(LiquidacionMensual.builder()
                 .consorcio(consorcio)
@@ -81,7 +96,7 @@ public class LiquidacionServiceImpl implements LiquidacionService {
     @Transactional
     public LiquidacionMensualResponseDTO recalcular(Long id, BigDecimal gastoComunMes, Long consorcioId) {
         String periodo = getBorrador(id, consorcioId).getPeriodo();
-        List<LiquidacionUnidad> detalles = calcular(periodo, gastoComunMes, consorcioId);
+        List<LiquidacionUnidad> detalles = calcular(gastoComunMes, consorcioId, buscarCargos(periodo, consorcioId));
 
         // El borrado vacía el contexto de persistencia: hay que volver a leer la liquidación.
         liquidacionUnidadRepository.deleteFisicoPorLiquidacion(id);
@@ -104,14 +119,19 @@ public class LiquidacionServiceImpl implements LiquidacionService {
     public LiquidacionMensualResponseDTO publicar(Long id, Long consorcioId, boolean generarPagosPendientes,
                                                   LocalDate fechaVencimiento) {
         LiquidacionMensual liquidacion = getBorrador(id, consorcioId);
-        verificarVigente(liquidacion);
+        Cargos cargos = buscarCargos(liquidacion.getPeriodo(), consorcioId);
+        verificarVigente(liquidacion, cargos);
 
-        if (generarPagosPendientes) {
-            LocalDate vencimiento = fechaVencimiento != null
-                    ? fechaVencimiento
-                    : YearMonth.parse(liquidacion.getPeriodo()).plusMonths(1).atDay(DIA_VENCIMIENTO);
-            liquidacion.getLiquidacionesUnidad().forEach(detalle -> generarPago(detalle, vencimiento));
+        LocalDate vencimiento = fechaVencimiento != null
+                ? fechaVencimiento
+                : YearMonth.parse(liquidacion.getPeriodo()).plusMonths(1).atDay(DIA_VENCIMIENTO);
+        for (LiquidacionUnidad detalle : liquidacion.getLiquidacionesUnidad()) {
+            detalle.setPagoGenerado(generarPagosPendientes && generarPago(detalle, vencimiento));
+            // Quedan vinculadas a este detalle: así ninguna liquidación posterior las vuelve a cobrar.
+            cargos.infraccionesDe(detalle.getUnidadFuncional()).forEach(infraccion -> infraccion.setLiquidacionUnidad(detalle));
+            cargos.reservasDe(detalle.getUnidadFuncional()).forEach(reserva -> reserva.setLiquidacionUnidad(detalle));
         }
+        liquidacion.setCargosVinculados(true);
 
         liquidacion.setEstado(EstadoLiquidacion.PUBLICADA);
         liquidacionMensualRepository.save(liquidacion);
@@ -129,9 +149,9 @@ public class LiquidacionServiceImpl implements LiquidacionService {
     }
 
     /** Evita publicar un borrador que quedó viejo porque después cambiaron multas, reservas o unidades. */
-    private void verificarVigente(LiquidacionMensual liquidacion) {
+    private void verificarVigente(LiquidacionMensual liquidacion, Cargos cargos) {
         Map<Long, BigDecimal> actuales = calcular(
-                liquidacion.getPeriodo(), liquidacion.getGastoComunMes(), liquidacion.getConsorcio().getId()).stream()
+                liquidacion.getGastoComunMes(), liquidacion.getConsorcio().getId(), cargos).stream()
                 .collect(Collectors.toMap(d -> d.getUnidadFuncional().getId(), LiquidacionUnidad::getTotalPagar));
         List<LiquidacionUnidad> guardados = liquidacion.getLiquidacionesUnidad();
         boolean vigente = guardados.size() == actuales.size() && guardados.stream().allMatch(d -> {
@@ -144,12 +164,13 @@ public class LiquidacionServiceImpl implements LiquidacionService {
         }
     }
 
-    private void generarPago(LiquidacionUnidad detalle, LocalDate vencimiento) {
+    /** Devuelve false si la unidad ya tenía un pago de esas expensas. */
+    private boolean generarPago(LiquidacionUnidad detalle, LocalDate vencimiento) {
         String periodo = detalle.getLiquidacionMensual().getPeriodo();
         Long unidadId = detalle.getUnidadFuncional().getId();
         String concepto = "EXPENSAS " + periodo;
         if (pagoPendienteRepository.existsByUnidadFuncionalIdAndConcepto(unidadId, concepto)) {
-            return;
+            return false;
         }
         pagoPendienteRepository.save(PagoPendiente.builder()
                 .unidadFuncional(detalle.getUnidadFuncional())
@@ -159,12 +180,33 @@ public class LiquidacionServiceImpl implements LiquidacionService {
                 .estado(vencimiento.isBefore(LocalDate.now()) ? EstadoPago.VENCIDO : EstadoPago.PENDIENTE)
                 .liquidacionUnidad(detalle)
                 .build());
+        return true;
+    }
 
-        // Quedan atadas a este pago: se saldan con él y ya no se pueden cobrar aparte.
-        YearMonth mes = YearMonth.parse(periodo);
-        infraccionRepository.findByUnidadFuncionalIdAndFechaBetweenAndEstado(
-                        unidadId, mes.atDay(1), mes.atEndOfMonth(), EstadoInfraccion.PENDIENTE)
-                .forEach(infraccion -> infraccion.setLiquidacionUnidad(detalle));
+    /**
+     * Cargos sin cobrar del período, más los de meses anteriores que se cargaron después de publicarlos.
+     * Los de un mes que todavía no se publicó quedan para su propia liquidación.
+     */
+    private Cargos buscarCargos(String periodo, Long consorcioId) {
+        Set<String> periodos = new HashSet<>(liquidacionMensualRepository.findPeriodosConCargosVinculados(consorcioId));
+        periodos.add(periodo);
+        LocalDate hasta = YearMonth.parse(periodo).atEndOfMonth();
+        return new Cargos(
+                agrupar(infraccionRepository.findSinLiquidar(consorcioId, hasta), periodos,
+                        Infraccion::getFecha, Infraccion::getUnidadFuncional),
+                agrupar(reservaAmenityRepository.findSinLiquidar(consorcioId, hasta), periodos,
+                        ReservaAmenity::getFecha, ReservaAmenity::getUnidadFuncional));
+    }
+
+    private static <T> Map<Long, List<T>> agrupar(List<T> cargos, Set<String> periodos,
+                                                  Function<T, LocalDate> fecha, Function<T, UnidadFuncional> unidad) {
+        return cargos.stream()
+                .filter(cargo -> periodos.contains(YearMonth.from(fecha.apply(cargo)).toString()))
+                .collect(Collectors.groupingBy(cargo -> unidad.apply(cargo).getId()));
+    }
+
+    private static <T> BigDecimal sumar(List<T> cargos, Function<T, BigDecimal> monto) {
+        return cargos.stream().map(monto).reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
     private void guardarDetalles(LiquidacionMensual liquidacion, List<LiquidacionUnidad> detalles) {
@@ -174,7 +216,7 @@ public class LiquidacionServiceImpl implements LiquidacionService {
         }
     }
 
-    private List<LiquidacionUnidad> calcular(String periodo, BigDecimal gastoComunMes, Long consorcioId) {
+    private List<LiquidacionUnidad> calcular(BigDecimal gastoComunMes, Long consorcioId, Cargos cargos) {
         List<UnidadFuncional> unidades = unidadFuncionalRepository.findAllByConsorcioIdAndActivaTrue(consorcioId);
         if (unidades.isEmpty()) {
             throw new BusinessException("No hay unidades funcionales activas en el consorcio");
@@ -187,17 +229,14 @@ public class LiquidacionServiceImpl implements LiquidacionService {
             throw new BusinessException("La suma de los coeficientes de las unidades activas debe ser 1.00000000");
         }
 
-        YearMonth mes = YearMonth.parse(periodo);
         List<BigDecimal> expensas = Prorrateo.repartir(
                 gastoComunMes, unidades.stream().map(UnidadFuncional::getCoeficiente).toList());
 
         List<LiquidacionUnidad> detalles = new ArrayList<>();
         for (int i = 0; i < unidades.size(); i++) {
             UnidadFuncional unidad = unidades.get(i);
-            BigDecimal infracciones = infraccionRepository.sumTotalForUnitInPeriod(
-                    unidad.getId(), mes.atDay(1), mes.atEndOfMonth(), EstadoInfraccion.PENDIENTE);
-            BigDecimal amenities = reservaAmenityRepository.sumTotalForUnitInPeriod(
-                    unidad.getId(), mes.atDay(1), mes.atEndOfMonth(), EstadoReserva.CONFIRMADA);
+            BigDecimal infracciones = sumar(cargos.infraccionesDe(unidad), Infraccion::getMontoPenalizacion);
+            BigDecimal amenities = sumar(cargos.reservasDe(unidad), reserva -> reserva.getAmenity().getCosto());
             detalles.add(LiquidacionUnidad.builder()
                     .unidadFuncional(unidad)
                     .coeficienteAplicado(unidad.getCoeficiente())

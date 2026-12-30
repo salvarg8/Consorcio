@@ -25,6 +25,13 @@ public class InfraccionMapper {
                         entity.getUnidadFuncional().getConsorcio().getId() : null)
                 .periodoLiquidado(entity.getLiquidacionUnidad() != null
                         ? entity.getLiquidacionUnidad().getLiquidacionMensual().getPeriodo() : null)
+                .seSaldaConExpensas(seSaldaConExpensas(entity))
                 .build();
+    }
+
+    /** Si la liquidación generó un pago, la multa se salda con él y no se puede cambiar a mano. */
+    public static boolean seSaldaConExpensas(Infraccion infraccion) {
+        return infraccion.getLiquidacionUnidad() != null
+                && !Boolean.FALSE.equals(infraccion.getLiquidacionUnidad().getPagoGenerado());
     }
 }
