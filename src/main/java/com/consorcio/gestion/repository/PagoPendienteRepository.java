@@ -40,6 +40,8 @@ public interface PagoPendienteRepository extends JpaRepository<PagoPendiente, Lo
             + "AND p.estado <> EstadoPago.PAGADO")
     List<PagoPendiente> findImpagosDeConsorcio(@Param("consorcioId") Long consorcioId);
 
+    Optional<PagoPendiente> findFirstByLiquidacionUnidadId(Long liquidacionUnidadId);
+
     List<PagoPendiente> findByUnidadFuncionalId(Long unidadFuncionalId);
 
     @Modifying(flushAutomatically = true, clearAutomatically = true)

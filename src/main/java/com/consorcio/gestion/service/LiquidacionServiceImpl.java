@@ -26,6 +26,7 @@ import com.consorcio.gestion.repository.PagoPendienteRepository;
 import com.consorcio.gestion.repository.ReservaAmenityRepository;
 import com.consorcio.gestion.repository.UnidadFuncionalRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -73,6 +74,7 @@ public class LiquidacionServiceImpl implements LiquidacionService {
     private final PagoPendienteRepository pagoPendienteRepository;
     private final ConsorcioRepository consorcioRepository;
     private final CuentaCorrienteService cuentaCorrienteService;
+    private final ApplicationEventPublisher eventos;
 
     @Override
     @Transactional
@@ -150,6 +152,7 @@ public class LiquidacionServiceImpl implements LiquidacionService {
 
         liquidacion.setEstado(EstadoLiquidacion.PUBLICADA);
         liquidacionMensualRepository.save(liquidacion);
+        eventos.publishEvent(new LiquidacionPublicada(id));
         return mapToResponseDTO(liquidacion);
     }
 
