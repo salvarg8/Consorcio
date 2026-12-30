@@ -17,6 +17,7 @@ import lombok.NoArgsConstructor;
 import lombok.ToString;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 
 /** Parte de un cobro que se aplicó a una deuda. */
 @Entity
@@ -48,6 +49,10 @@ public class Imputacion {
 
     @Column(nullable = false)
     private BigDecimal interes;
+
+    /** Día desde el que el capital pagado dejó de generar interés; si el cobro se anula, vuelve a correr desde ahí. */
+    @Column(name = "sin_interes_desde", nullable = false)
+    private LocalDate sinInteresDesde;
 
     /** true si se aplicó después de emitir el recibo, usando el saldo a favor que había dejado el cobro. */
     @Column(name = "desde_saldo_a_favor", nullable = false)

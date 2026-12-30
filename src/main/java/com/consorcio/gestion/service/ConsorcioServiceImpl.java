@@ -75,9 +75,7 @@ public class ConsorcioServiceImpl implements ConsorcioService {
         consorcio.setCiudad(requestDTO.ciudad());
         consorcio.setCuit(requestDTO.cuit());
         if (requestDTO.interesMensualMora() != null) {
-            // Lo devengado hasta hoy se calcula con la tasa vieja; la nueva no es retroactiva.
-            cuentaCorrienteService.cerrarIntereses(id);
-            consorcio.setInteresMensualMora(requestDTO.interesMensualMora());
+            cuentaCorrienteService.cambiarTasa(consorcio, requestDTO.interesMensualMora());
         }
         if (requestDTO.administracionId() != null) {
             consorcio.setAdministracion(getMiAdministracion(requestDTO.administracionId()));

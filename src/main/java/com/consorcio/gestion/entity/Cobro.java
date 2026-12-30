@@ -82,6 +82,19 @@ public class Cobro {
     @EqualsAndHashCode.Exclude
     private Usuario registradoPor;
 
+    /** Día en que se anuló; null si está vigente. Un cobro anulado no cancela deudas, pero conserva su recibo. */
+    @Column(name = "anulado_el")
+    private LocalDate anuladoEl;
+
+    @Column(name = "motivo_anulacion")
+    private String motivoAnulacion;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "anulado_por_id")
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
+    private Usuario anuladoPor;
+
     @OneToMany(mappedBy = "cobro", cascade = CascadeType.ALL)
     @OrderBy("id")
     @Builder.Default

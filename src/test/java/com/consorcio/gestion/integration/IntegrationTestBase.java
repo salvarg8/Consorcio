@@ -63,6 +63,7 @@ abstract class IntegrationTestBase {
     protected Usuario inquilinoA;
     protected Usuario vecinoA;
     protected Usuario usuarioB;
+    protected Usuario adminB;
     /** Unidad de propietarioA e inquilinoA. */
     protected UnidadFuncional unidadA;
     /** Unidad de vecinoA, en el mismo consorcio. */
@@ -84,6 +85,7 @@ abstract class IntegrationTestBase {
             inquilinoA = usuario(RolUsuario.INQUILINO, consorcioA);
             vecinoA = usuario(RolUsuario.PROPIETARIO, consorcioA);
             usuarioB = usuario(RolUsuario.PROPIETARIO, consorcioB);
+            adminB = usuario(RolUsuario.ADMIN, consorcioB);
 
             unidadA = unidad("1A", consorcioA, propietarioA, inquilinoA);
             unidadVecino = unidad("1B", consorcioA, vecinoA, null);
