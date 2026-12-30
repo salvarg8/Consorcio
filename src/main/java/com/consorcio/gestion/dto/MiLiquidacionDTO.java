@@ -16,6 +16,8 @@ public record MiLiquidacionDTO(
         BigDecimal totalPropietario,
         BigDecimal totalInfraccionesMes,
         BigDecimal totalAmenitiesMes,
-        BigDecimal totalPagar
+        BigDecimal totalPagar,
+        /** Deuda previa con intereses (negativa si era a favor); no está incluida en totalPagar. */
+        BigDecimal saldoAnterior
 ) {
 }

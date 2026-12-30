@@ -10,6 +10,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 
 public interface PagoPendienteRepository extends JpaRepository<PagoPendiente, Long>, JpaSpecificationExecutor<PagoPendiente> {
@@ -30,6 +31,16 @@ public interface PagoPendienteRepository extends JpaRepository<PagoPendiente, Lo
     @Query("SELECT COUNT(p) > 0 FROM PagoPendiente p WHERE p.unidadFuncional.id = :unidadId "
             + "AND p.estado <> EstadoPago.PAGADO AND p.fechaVencimiento < :hoy")
     boolean existsDeudaVencida(@Param("unidadId") Long unidadId, @Param("hoy") LocalDate hoy);
+
+    @Query("SELECT p FROM PagoPendiente p WHERE p.unidadFuncional.id = :unidadId AND p.estado <> EstadoPago.PAGADO "
+            + "ORDER BY p.fechaVencimiento, p.id")
+    List<PagoPendiente> findImpagosDeUnidad(@Param("unidadId") Long unidadId);
+
+    @Query("SELECT p FROM PagoPendiente p WHERE p.unidadFuncional.consorcio.id = :consorcioId "
+            + "AND p.estado <> EstadoPago.PAGADO")
+    List<PagoPendiente> findImpagosDeConsorcio(@Param("consorcioId") Long consorcioId);
+
+    List<PagoPendiente> findByUnidadFuncionalId(Long unidadFuncionalId);
 
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("UPDATE PagoPendiente p SET p.estado = EstadoPago.VENCIDO "

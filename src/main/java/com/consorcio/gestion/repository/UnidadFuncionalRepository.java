@@ -16,6 +16,10 @@ public interface UnidadFuncionalRepository extends JpaRepository<UnidadFuncional
     @Query("SELECT u FROM UnidadFuncional u WHERE u.id = :id AND u.consorcio.id = :consorcioId AND u.activa = true")
     Optional<UnidadFuncional> findByIdAndConsorcioId(@Param("id") Long id, @Param("consorcioId") Long consorcioId);
 
+    /** Incluye las dadas de baja, que pueden seguir debiendo. */
+    @Query("SELECT u FROM UnidadFuncional u WHERE u.id = :id AND u.consorcio.id = :consorcioId")
+    Optional<UnidadFuncional> findConBajasByIdAndConsorcioId(@Param("id") Long id, @Param("consorcioId") Long consorcioId);
+
     Optional<UnidadFuncional> findByIdentificadorAndConsorcioId(String identificador, Long consorcioId);
 
     boolean existsByIdentificadorAndConsorcioId(String identificador, Long consorcioId);

@@ -131,6 +131,12 @@ abstract class IntegrationTestBase {
                 .andExpect(status().isCreated())).get("id").asLong();
     }
 
+    /** Registra dinero recibido de una unidad y devuelve el recibo. */
+    protected JsonNode cobrar(UnidadFuncional unidad, Object monto, LocalDate fecha) throws Exception {
+        return data(post(adminA, "/collections", Map.of("unidadFuncionalId", unidad.getId(), "monto", monto,
+                "fecha", fecha, "medio", "TRANSFERENCIA")).andExpect(status().isCreated()));
+    }
+
     protected ResultActions llamar(Usuario usuario, HttpMethod metodo, String url, Object body) throws Exception {
         MockHttpServletRequestBuilder peticion = request(metodo, "/api/v1" + url)
                 .with(user(usuario.getEmail()).roles(usuario.getRol().name()));

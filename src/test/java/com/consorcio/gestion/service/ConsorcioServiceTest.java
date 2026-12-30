@@ -38,6 +38,9 @@ class ConsorcioServiceTest {
     @Mock
     private SecurityService securityService;
 
+    @Mock
+    private CuentaCorrienteService cuentaCorrienteService;
+
     @InjectMocks
     private ConsorcioServiceImpl consorcioService;
 

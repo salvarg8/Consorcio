@@ -15,6 +15,10 @@ public record PagoPendienteResponseDTO(
         String concepto,
         String descripcion,
         BigDecimal monto,
+        /** Capital que falta pagar. */
+        BigDecimal saldo,
+        /** Interés por mora impago al día de hoy. */
+        BigDecimal interes,
         LocalDate fechaVencimiento,
         EstadoPago estado,
         LocalDateTime fechaPago,

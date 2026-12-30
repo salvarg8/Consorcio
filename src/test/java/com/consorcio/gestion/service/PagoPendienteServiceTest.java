@@ -6,7 +6,6 @@ import com.consorcio.gestion.entity.Consorcio;
 import com.consorcio.gestion.entity.PagoPendiente;
 import com.consorcio.gestion.entity.UnidadFuncional;
 import com.consorcio.gestion.enums.EstadoPago;
-import com.consorcio.gestion.exception.BusinessException;
 import com.consorcio.gestion.mapper.PagoPendienteMapper;
 import com.consorcio.gestion.repository.PagoPendienteRepository;
 import com.consorcio.gestion.repository.UnidadFuncionalRepository;
@@ -34,6 +33,9 @@ public class PagoPendienteServiceTest {
 
     @Mock
     private UnidadFuncionalRepository unidadFuncionalRepository;
+
+    @Mock
+    private CuentaCorrienteService cuentaCorrienteService;
 
     @Spy
     private PagoPendienteMapper pagoPendienteMapper;
@@ -79,13 +81,13 @@ public class PagoPendienteServiceTest {
     @Test
     void create_Exito_EstadoPendiente() {
         when(unidadFuncionalRepository.findByIdAndConsorcioId(1L, consorcioId)).thenReturn(Optional.of(unidad));
-        when(pagoRepository.save(any(PagoPendiente.class))).thenReturn(pagoEntity);
+        when(cuentaCorrienteService.abrirDeuda(any(PagoPendiente.class))).thenReturn(pagoEntity);
 
         PagoPendienteResponseDTO response = pagoPendienteService.create(requestDTO, consorcioId);
 
         assertNotNull(response);
         assertEquals(EstadoPago.PENDIENTE, response.estado());
-        verify(pagoRepository, times(1)).save(any(PagoPendiente.class));
+        verify(cuentaCorrienteService, times(1)).abrirDeuda(any(PagoPendiente.class));
     }
 
     @Test
@@ -97,40 +99,17 @@ public class PagoPendienteServiceTest {
         PagoPendiente pagoVencidoEntity = PagoPendiente.builder()
                 .id(1L)
                 .unidadFuncional(unidad)
+                .monto(requestVencido.monto())
                 .fechaVencimiento(requestVencido.fechaVencimiento())
                 .estado(EstadoPago.VENCIDO)
                 .build();
 
         when(unidadFuncionalRepository.findByIdAndConsorcioId(1L, consorcioId)).thenReturn(Optional.of(unidad));
-        when(pagoRepository.save(any(PagoPendiente.class))).thenReturn(pagoVencidoEntity);
+        when(cuentaCorrienteService.abrirDeuda(any(PagoPendiente.class))).thenReturn(pagoVencidoEntity);
 
         PagoPendienteResponseDTO response = pagoPendienteService.create(requestVencido, consorcioId);
 
         assertNotNull(response);
         assertEquals(EstadoPago.VENCIDO, response.estado());
-    }
-
-    @Test
-    void pay_Exito() {
-        when(pagoRepository.findByIdAndConsorcioId(1L, consorcioId)).thenReturn(Optional.of(pagoEntity));
-        when(pagoRepository.save(any(PagoPendiente.class))).thenReturn(pagoEntity);
-
-        pagoPendienteService.pay(1L, consorcioId);
-
-        assertEquals(EstadoPago.PAGADO, pagoEntity.getEstado());
-        assertNotNull(pagoEntity.getFechaPago());
-        verify(pagoRepository, times(1)).save(pagoEntity);
-    }
-
-    @Test
-    void pay_YaPagado_LanzaBusinessException() {
-        pagoEntity.setEstado(EstadoPago.PAGADO);
-        when(pagoRepository.findByIdAndConsorcioId(1L, consorcioId)).thenReturn(Optional.of(pagoEntity));
-
-        BusinessException exception = assertThrows(BusinessException.class, () -> {
-            pagoPendienteService.pay(1L, consorcioId);
-        });
-
-        assertEquals("El pago ya ha sido procesado anteriormente", exception.getMessage());
     }
 }

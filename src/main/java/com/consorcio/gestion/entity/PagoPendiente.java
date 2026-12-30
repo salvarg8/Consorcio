@@ -53,6 +53,17 @@ public class PagoPendiente {
     @Column(nullable = false)
     private BigDecimal monto;
 
+    /** Capital que falta pagar; null en los registros anteriores a la cuenta corriente. */
+    private BigDecimal saldo;
+
+    /** Interés ya devengado y no pagado, calculado hasta {@link #interesDesde}. */
+    @Column(name = "interes_pendiente")
+    private BigDecimal interesPendiente;
+
+    /** Día desde el que falta calcular interés; null significa desde el vencimiento. */
+    @Column(name = "interes_desde")
+    private LocalDate interesDesde;
+
     @Column(name = "fecha_vencimiento", nullable = false)
     private LocalDate fechaVencimiento;
 
@@ -87,4 +98,11 @@ public class PagoPendiente {
     @ManyToOne
     @JoinColumn(name = "updated_by_id")
     private Usuario updatedBy;
+
+    public BigDecimal getSaldo() {
+        if (saldo != null) {
+            return saldo;
+        }
+        return estado == EstadoPago.PAGADO ? BigDecimal.ZERO : monto;
+    }
 }

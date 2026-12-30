@@ -73,6 +73,10 @@ public class LiquidacionUnidad {
     @Column(name = "total_pagar", nullable = false)
     private BigDecimal totalPagar;
 
+    /** Lo que la unidad debía antes de esta liquidación, con intereses; negativo si tenía saldo a favor. */
+    @Column(name = "saldo_anterior")
+    private BigDecimal saldoAnterior;
+
     /** false si se publicó sin crear el pago: sus multas se saldan a mano. */
     @Column(name = "pago_generado")
     private Boolean pagoGenerado;

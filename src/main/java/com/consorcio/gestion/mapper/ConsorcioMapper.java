@@ -5,6 +5,8 @@ import com.consorcio.gestion.dto.ConsorcioResponseDTO;
 import com.consorcio.gestion.entity.Consorcio;
 import org.springframework.stereotype.Component;
 
+import java.math.BigDecimal;
+
 @Component
 public class ConsorcioMapper {
 
@@ -18,6 +20,7 @@ public class ConsorcioMapper {
         consorcio.setDireccion(dto.direccion());
         consorcio.setCiudad(dto.ciudad());
         consorcio.setCuit(dto.cuit());
+        consorcio.setInteresMensualMora(dto.interesMensualMora());
         return consorcio;
     }
 
@@ -32,6 +35,7 @@ public class ConsorcioMapper {
                 .direccion(entity.getDireccion())
                 .ciudad(entity.getCiudad())
                 .cuit(entity.getCuit())
+                .interesMensualMora(entity.getInteresMensualMora() != null ? entity.getInteresMensualMora() : BigDecimal.ZERO)
                 .activo(entity.isActivo())
                 .administracionId(entity.getAdministracion() != null ? entity.getAdministracion().getId() : null)
                 .build();

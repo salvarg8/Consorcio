@@ -4,6 +4,7 @@ import com.consorcio.gestion.entity.Consorcio;
 import com.consorcio.gestion.entity.Usuario;
 import com.consorcio.gestion.enums.RolUsuario;
 import com.consorcio.gestion.exception.BusinessException;
+import com.consorcio.gestion.repository.CobroRepository;
 import com.consorcio.gestion.repository.ConsorcioRepository;
 import com.consorcio.gestion.repository.InfraccionRepository;
 import com.consorcio.gestion.repository.PagoPendienteRepository;
@@ -32,6 +33,7 @@ public class SecurityService {
     private final UnidadFuncionalRepository unidadFuncionalRepository;
     private final ConsorcioRepository consorcioRepository;
     private final PagoPendienteRepository pagoPendienteRepository;
+    private final CobroRepository cobroRepository;
     private final InfraccionRepository infraccionRepository;
     private final ReservaAmenityRepository reservaAmenityRepository;
 
@@ -63,6 +65,10 @@ public class SecurityService {
 
     public boolean isPaymentOfOwnUnit(Long pagoId) {
         return pagoPendienteRepository.findUnidadFuncionalIdById(pagoId).map(this::isOwnerOrTenantOfUnit).orElse(false);
+    }
+
+    public boolean isCollectionOfOwnUnit(Long cobroId) {
+        return cobroRepository.findUnidadFuncionalIdById(cobroId).map(this::isOwnerOrTenantOfUnit).orElse(false);
     }
 
     public boolean isInfractionOfOwnUnit(Long infraccionId) {
