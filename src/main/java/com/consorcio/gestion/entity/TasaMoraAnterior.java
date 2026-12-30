@@ -15,9 +15,11 @@ import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
 import lombok.ToString;
+import org.hibernate.annotations.CreationTimestamp;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 
 /** Tasa de mora que tuvo un consorcio antes de la actual. Hace falta para recalcular intereses al anular un cobro. */
 @Entity
@@ -44,4 +46,9 @@ public class TasaMoraAnterior {
     /** Día en que dejó de regir. */
     @Column(nullable = false)
     private LocalDate hasta;
+
+    /** Momento del cambio: no afecta a las deudas que se cargaron después. */
+    @CreationTimestamp
+    @Column(nullable = false, updatable = false)
+    private LocalDateTime createdAt;
 }

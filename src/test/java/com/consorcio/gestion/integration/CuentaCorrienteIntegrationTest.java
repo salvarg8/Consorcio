@@ -232,6 +232,16 @@ class CuentaCorrienteIntegrationTest extends IntegrationTestBase {
     }
 
     @Test
+    void anularIgnoraLosCambiosDeTasaAnterioresALaDeuda() throws Exception {
+        tasa(6);
+        long conRecibo = deuda("Con recibo", 1000, hoy.minusDays(30));
+        JsonNode recibo = cobrar(unidadA, 500, hoy.minusDays(30));
+        anular(recibo);
+        esperarDeuda(conRecibo, 1000, 60, "VENCIDO");
+        assertEquals(1060, saldoCuenta());
+    }
+
+    @Test
     void anularRespetaLosOtrosRecibosYUsaSuSaldoAFavor() throws Exception {
         tasaDesdeSiempre("3");
         long id = deuda("Expensa", 1000, hoy.minusDays(30));

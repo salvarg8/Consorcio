@@ -100,8 +100,11 @@ public class CuentaCorrienteServiceImpl implements CuentaCorrienteService {
         }
         List<TasaMoraAnterior> tasas = tasaMoraAnteriorRepository.findByConsorcioIdOrderByHastaAscIdAsc(consorcioId);
         cobro.getImputaciones().forEach(imputacion -> {
-            Mora.reponer(imputacion.getPagoPendiente(), imputacion, tasas);
-            reabrir(imputacion.getPagoPendiente());
+            PagoPendiente deuda = imputacion.getPagoPendiente();
+            // Una deuda cargada con vencimiento viejo usa desde el principio la tasa que regía al cargarla.
+            Mora.reponer(deuda, imputacion, tasas.stream()
+                    .filter(tasa -> tasa.getCreatedAt().isAfter(deuda.getCreatedAt())).toList());
+            reabrir(deuda);
         });
         cobro.setDisponible(BigDecimal.ZERO);
         cobro.setAnuladoEl(LocalDate.now());
