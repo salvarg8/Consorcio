@@ -33,7 +33,8 @@ El proyecto sigue una arquitectura en capas clásica y limpia, con clara separac
 4. **Amenity:** Espacios comunes (SUM, Pileta).
 5. **ReservaAmenity:** Relaciona Unidad, Amenity y el Usuario que reserva. Verifica superposiciones de horario.
 6. **Infraccion:** Multas aplicadas a una Unidad.
-7. **PagoPendiente:** Deudas (expensas u otros) de una Unidad. Gestiona estados de PENDIENTE, PAGADO y VENCIDO.
+7. **Proveedor y Gasto:** Lo que paga el consorcio, por rubro y período, con comprobante adjunto. La liquidación reparte los gastos del mes por coeficiente y separa ordinarias, extraordinarias y fondo de reserva, y qué parte le toca al propietario y cuál al inquilino.
+8. **PagoPendiente:** Deudas (expensas u otros) de una Unidad. Gestiona estados de PENDIENTE, PAGADO y VENCIDO.
 
 *(Nota: Se emplea Soft Delete lógico en las entidades de ciclo operativo y financiero: `Consorcio`, `Administracion`, `Usuario`, `UnidadFuncional`, `Amenity`, `Infraccion`, `ReservaAmenity`, `PagoPendiente`, `LiquidacionMensual` y `LiquidacionUnidad`. Estas entidades no se eliminan físicamente de la base de datos. La excepción son los borradores de liquidación: al anularlos se borran para liberar el período.)*
 
@@ -94,7 +95,9 @@ Todos los endpoints inician con `/api/v1`. El ID del Consorcio se obtiene implí
 - **Infractions:** `GET, POST /api/v1/infractions`, `PATCH /api/v1/infractions/{id}/status`
 - **Payments:** `GET, POST /api/v1/payments`, `PATCH /api/v1/payments/{id}/pay`
 - **Disponibilidad de un amenity:** `GET /api/v1/amenities/{id}/availability?desde=2026-01-01&hasta=2026-01-31`
-- **Liquidaciones** (con `?consorcioId=`): `GET /api/v1/liquidaciones`, `GET /api/v1/liquidaciones/{periodo}`, `POST /api/v1/liquidaciones/generar`, `PUT` y `DELETE /api/v1/liquidaciones/{id}` (solo borradores), `POST /api/v1/liquidaciones/{id}/publicar`
+- **Proveedores:** `GET, POST, PUT, DELETE /api/v1/providers`
+- **Gastos:** `GET, POST, PUT, DELETE /api/v1/expenses`, `POST` (multipart, campo `archivo`) y `GET /api/v1/expenses/{id}/receipt`. Los de un período publicado no se pueden cambiar.
+- **Liquidaciones** (con `?consorcioId=`): `GET /api/v1/liquidaciones`, `GET /api/v1/liquidaciones/{periodo}`, `POST /api/v1/liquidaciones/generar` (toma los gastos del período), `PUT` y `DELETE /api/v1/liquidaciones/{id}` (solo borradores), `POST /api/v1/liquidaciones/{id}/publicar`
 - **Lo mío (cualquier rol):** `GET, PUT /api/v1/me`, `PUT /api/v1/me/password`, `GET /api/v1/me/units`, `/me/payments`, `/me/reservations`, `/me/infractions`, `/me/liquidaciones`
 
 

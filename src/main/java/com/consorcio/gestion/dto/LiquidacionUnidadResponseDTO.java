@@ -18,6 +18,10 @@ public class LiquidacionUnidadResponseDTO {
     private String unidadFuncionalIdentificador;
     private BigDecimal coeficienteAplicado;
     private BigDecimal expensaBaseCalculada;
+    private BigDecimal totalOrdinarias;
+    private BigDecimal totalExtraordinarias;
+    private BigDecimal totalFondoReserva;
+    private BigDecimal totalPropietario;
     private BigDecimal totalInfraccionesMes;
     private BigDecimal totalAmenitiesMes;
     private BigDecimal totalPagar;

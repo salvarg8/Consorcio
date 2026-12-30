@@ -10,6 +10,10 @@ public record MiLiquidacionDTO(
         BigDecimal gastoComunMes,
         BigDecimal coeficienteAplicado,
         BigDecimal expensaBaseCalculada,
+        BigDecimal totalOrdinarias,
+        BigDecimal totalExtraordinarias,
+        BigDecimal totalFondoReserva,
+        BigDecimal totalPropietario,
         BigDecimal totalInfraccionesMes,
         BigDecimal totalAmenitiesMes,
         BigDecimal totalPagar

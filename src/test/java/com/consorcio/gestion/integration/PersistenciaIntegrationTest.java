@@ -59,8 +59,9 @@ class PersistenciaIntegrationTest extends IntegrationTestBase {
         patch(adminA, "/reservations/" + crearReserva() + "/confirm").andExpect(status().isOk());
 
         String consorcio = "?consorcioId=" + consorcioA.getId();
+        cargarGasto(periodo, 10000);
         long id = data(post(adminA, "/liquidaciones/generar" + consorcio,
-                Map.of("periodo", periodo, "gastoComunMes", 10000)).andExpect(status().isCreated())).get("id").asLong();
+                Map.of("periodo", periodo)).andExpect(status().isCreated())).get("id").asLong();
 
         JsonNode detalles = data(get(adminA, "/liquidaciones/" + periodo + consorcio).andExpect(status().isOk()))
                 .get("detalles");

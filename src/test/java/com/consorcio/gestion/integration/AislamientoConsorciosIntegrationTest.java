@@ -56,7 +56,7 @@ class AislamientoConsorciosIntegrationTest extends IntegrationTestBase {
     void liquidacionesDeOtroConsorcioDevuelven403() throws Exception {
         String ajeno = "?consorcioId=" + consorcioB.getId();
         for (Usuario usuario : List.of(adminA, encargadoA)) {
-            post(usuario, "/liquidaciones/generar" + ajeno, Map.of("periodo", "2026-01", "gastoComunMes", 1))
+            post(usuario, "/liquidaciones/generar" + ajeno, Map.of("periodo", "2026-01"))
                     .andExpect(status().isForbidden());
             get(usuario, "/liquidaciones/2026-01" + ajeno).andExpect(status().isForbidden());
             post(usuario, "/liquidaciones/1/publicar" + ajeno, Map.of("generarPagosPendientes", true))

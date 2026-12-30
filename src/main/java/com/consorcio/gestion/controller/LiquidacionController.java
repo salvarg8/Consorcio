@@ -1,7 +1,6 @@
 package com.consorcio.gestion.controller;
 
 import com.consorcio.gestion.dto.ApiResponseDTO;
-import com.consorcio.gestion.dto.LiquidacionActualizarRequestDTO;
 import com.consorcio.gestion.dto.LiquidacionGenerarRequestDTO;
 import com.consorcio.gestion.dto.LiquidacionMensualResponseDTO;
 import com.consorcio.gestion.dto.LiquidacionPublicarRequestDTO;
@@ -40,7 +39,7 @@ public class LiquidacionController {
             @Valid @RequestBody LiquidacionGenerarRequestDTO request) {
 
         securityService.checkConsorcioAccess(consorcioId);
-        LiquidacionMensualResponseDTO response = liquidacionService.generar(request.getPeriodo(), request.getGastoComunMes(), consorcioId);
+        LiquidacionMensualResponseDTO response = liquidacionService.generar(request.getPeriodo(), consorcioId);
         
         return ResponseEntity.status(HttpStatus.CREATED).body(
                 ApiResponseDTO.created(response, "Liquidación generada en borrador con éxito")
@@ -75,11 +74,10 @@ public class LiquidacionController {
     @PreAuthorize("hasAnyRole('ADMIN', 'ENCARGADO')")
     public ResponseEntity<ApiResponseDTO<LiquidacionMensualResponseDTO>> recalcular(
             @PathVariable("id") Long id,
-            @RequestParam("consorcioId") Long consorcioId,
-            @Valid @RequestBody LiquidacionActualizarRequestDTO request) {
+            @RequestParam("consorcioId") Long consorcioId) {
         securityService.checkConsorcioAccess(consorcioId);
         return ResponseEntity.ok(ApiResponseDTO.success(
-                liquidacionService.recalcular(id, request.gastoComunMes(), consorcioId), "Borrador recalculado con éxito"));
+                liquidacionService.recalcular(id, consorcioId), "Borrador recalculado con éxito"));
     }
 
     @DeleteMapping("/{id}")
