@@ -10,4 +10,7 @@ public interface PagoPendienteService {
     Page<PagoPendienteResponseDTO> findAllByConsorcioId(Long consorcioId, Pageable pageable);
     PagoPendienteResponseDTO findById(Long id, Long consorcioId);
     PagoPendienteResponseDTO pay(Long id, Long consorcioId);
+
+    /** Pasa a VENCIDO los pagos pendientes cuya fecha ya pasó. Devuelve cuántos cambió. */
+    int marcarVencidos();
 }

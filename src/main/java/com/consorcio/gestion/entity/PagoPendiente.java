@@ -15,7 +15,9 @@ import jakarta.persistence.Table;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
+import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
+import lombok.ToString;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.SQLDelete;
 import org.hibernate.annotations.UpdateTimestamp;
@@ -61,6 +63,14 @@ public class PagoPendiente {
     @Column(name = "fecha_pago")
     private LocalDateTime fechaPago;
 
+    /** Liquidación en la que se cobra; null si no se incluyó en ninguna. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "liquidacion_unidad_id")
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
+    private LiquidacionUnidad liquidacionUnidad;
+
+    @Builder.Default
     private boolean activo = true;
 
     @CreationTimestamp

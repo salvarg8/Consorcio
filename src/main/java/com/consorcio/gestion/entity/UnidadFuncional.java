@@ -22,7 +22,6 @@ import lombok.ToString;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.SQLDelete;
 import org.hibernate.annotations.UpdateTimestamp;
-import org.hibernate.annotations.Where;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -38,7 +37,7 @@ import java.util.Set;
 @AllArgsConstructor
 @Builder
 @SQLDelete(sql = "UPDATE unidades_funcionales SET activa = false WHERE id = ?")
-@Where(clause = "activa = true")
+// Sin @Where: pagos, reservas y unidades siguen mencionando registros dados de baja.
 public class UnidadFuncional {
 
     @Id

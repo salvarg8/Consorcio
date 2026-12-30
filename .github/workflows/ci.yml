@@ -14,3 +14,29 @@ jobs:
 
       - name: Architecture consistency checklist
         run: ./ci/architecture-check.sh
+
+  verify:
+    name: Tests (${{ matrix.base }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - base: H2
+            args: ""
+          - base: MySQL
+            args: "-Pmysql"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: maven
+
+      - name: Compilar, checkstyle y tests
+        run: mvn -B verify ${{ matrix.args }}

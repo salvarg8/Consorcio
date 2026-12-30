@@ -16,6 +16,8 @@
     <properties>
         <java.version>17</java.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <!-- La que trae Spring Boot 3.2 no es compatible con Docker 29. -->
+        <testcontainers.version>1.21.4</testcontainers.version>
     </properties>
     <dependencies>
         <!-- Spring Boot Starters -->
@@ -87,6 +89,16 @@
             <artifactId>spring-security-test</artifactId>
             <scope>test</scope>
         </dependency>
+        <dependency>
+            <groupId>com.h2database</groupId>
+            <artifactId>h2</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>mysql</artifactId>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
 
     <build>
@@ -125,4 +137,28 @@
             </plugin>
         </plugins>
     </build>
+
+    <profiles>
+        <!-- mvn verify -Pmysql: los tests de integración corren contra un MySQL real en Docker (Testcontainers). -->
+        <profile>
+            <id>mysql</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-surefire-plugin</artifactId>
+                        <configuration>
+                            <systemPropertyVariables>
+                                <test.db.url>jdbc:tc:mysql:8.4:///consorcio</test.db.url>
+                                <test.db.username>test</test.db.username>
+                                <test.db.password>test</test.db.password>
+                                <test.db.driver>org.testcontainers.jdbc.ContainerDatabaseDriver</test.db.driver>
+                                <test.db.dialect>org.hibernate.dialect.MySQLDialect</test.db.dialect>
+                            </systemPropertyVariables>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
 </project>

@@ -23,6 +23,8 @@ public class InfraccionMapper {
                 .estado(entity.getEstado())
                 .consorcioId(entity.getUnidadFuncional() != null && entity.getUnidadFuncional().getConsorcio() != null ?
                         entity.getUnidadFuncional().getConsorcio().getId() : null)
+                .periodoLiquidado(entity.getLiquidacionUnidad() != null
+                        ? entity.getLiquidacionUnidad().getLiquidacionMensual().getPeriodo() : null)
                 .build();
     }
 }

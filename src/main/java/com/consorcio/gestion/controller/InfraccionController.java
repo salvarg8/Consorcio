@@ -50,7 +50,7 @@ public class InfraccionController {
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'ENCARGADO', 'PROPIETARIO', 'INQUILINO')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'ENCARGADO') or @securityService.isInfractionOfOwnUnit(#id)")
     public ResponseEntity<ApiResponseDTO<InfraccionResponseDTO>> findById(@PathVariable Long id) {
         Long consorcioId = securityService.getConsorcioIdForCurrentUser();
         InfraccionResponseDTO response = infraccionService.findById(id, consorcioId);

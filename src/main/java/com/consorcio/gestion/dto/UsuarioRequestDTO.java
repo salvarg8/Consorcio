@@ -17,7 +17,7 @@ public record UsuarioRequestDTO(
         @Email(message = "El formato del email es inválido")
         String email,
 
-        @NotBlank(message = "La contraseña no puede estar vacía")
+        // Obligatoria al crear; al editar, si no viene se conserva la actual.
         @Size(min = 8, message = "La contraseña debe tener al menos 8 caracteres")
         String password,
 

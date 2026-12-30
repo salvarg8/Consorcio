@@ -1,28 +1,28 @@
 package com.consorcio.gestion.entity;
 
-
+import jakarta.persistence.CascadeType;
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
-import jakarta.persistence.ManyToOne;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.FetchType;
-import jakarta.persistence.OneToMany;
-import jakarta.persistence.CascadeType;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
-import jakarta.persistence.Column;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.ColumnDefault;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.SQLDelete;
 import org.hibernate.annotations.UpdateTimestamp;
-import org.hibernate.annotations.Where;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -33,7 +33,7 @@ import java.util.List;
 @AllArgsConstructor
 @Builder
 @SQLDelete(sql = "UPDATE amenities SET habilitado = false WHERE id = ?")
-@Where(clause = "habilitado = true")
+// Sin @Where: pagos, reservas y unidades siguen mencionando registros dados de baja.
 public class Amenity {
 
     @Id
@@ -54,6 +54,23 @@ public class Amenity {
     @Column(nullable = false)
     @Builder.Default
     private boolean habilitado = true;
+
+    // Reglas de reserva: null significa sin límite.
+    @Column(name = "hora_apertura")
+    private LocalTime horaApertura;
+
+    @Column(name = "hora_cierre")
+    private LocalTime horaCierre;
+
+    @Column(name = "anticipacion_maxima_dias")
+    private Integer anticipacionMaximaDias;
+
+    @Column(name = "max_reservas_mes_por_unidad")
+    private Integer maxReservasMesPorUnidad;
+
+    @Column(name = "bloquea_morosos", nullable = false)
+    @ColumnDefault("false")
+    private boolean bloqueaMorosos;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "consorcio_id", nullable = false)

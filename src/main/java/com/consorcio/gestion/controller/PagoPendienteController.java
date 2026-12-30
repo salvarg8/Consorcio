@@ -49,7 +49,7 @@ public class PagoPendienteController {
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'ENCARGADO', 'PROPIETARIO', 'INQUILINO')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'ENCARGADO') or @securityService.isPaymentOfOwnUnit(#id)")
     public ResponseEntity<ApiResponseDTO<PagoPendienteResponseDTO>> findById(@PathVariable Long id) {
         Long consorcioId = securityService.getConsorcioIdForCurrentUser();
         PagoPendienteResponseDTO response = pagoPendienteService.findById(id, consorcioId);

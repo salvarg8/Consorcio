@@ -61,6 +61,7 @@ public class LiquidacionMensual {
     @Builder.Default
     private List<LiquidacionUnidad> liquidacionesUnidad = new ArrayList<>();
 
+    @Builder.Default
     private boolean activo = true;
 
     @CreationTimestamp

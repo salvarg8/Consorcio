@@ -16,6 +16,8 @@ public record InfraccionResponseDTO(
         String descripcion,
         BigDecimal montoPenalizacion,
         EstadoInfraccion estado,
-        Long consorcioId
+        Long consorcioId,
+        /** Período de la liquidación que la cobra, o null. */
+        String periodoLiquidado
 ) {
 }

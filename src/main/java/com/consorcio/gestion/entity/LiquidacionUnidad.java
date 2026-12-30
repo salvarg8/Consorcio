@@ -59,6 +59,7 @@ public class LiquidacionUnidad {
     @Column(name = "total_pagar", nullable = false)
     private BigDecimal totalPagar;
 
+    @Builder.Default
     private boolean activo = true;
 
     @CreationTimestamp

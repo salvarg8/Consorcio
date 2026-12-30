@@ -27,7 +27,7 @@ public class ConsorcioController {
     private final ConsorcioService consorcioService;
 
     @GetMapping
-    @PreAuthorize("hasAnyRole('ADMIN')")
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<ApiResponseDTO<List<ConsorcioResponseDTO>>> getAllConsorcios() {
         List<ConsorcioResponseDTO> consorcios = consorcioService.getAllConsorcios();
         return ResponseEntity.ok(ApiResponseDTO.success(consorcios, "Consorcios obtenidos exitosamente"));

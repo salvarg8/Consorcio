@@ -17,6 +17,11 @@ public class AmenityMapper {
                 .descripcion(dto.descripcion())
                 .capacidadMaxima(dto.capacidadMaxima())
                 .costo(dto.costo())
+                .horaApertura(dto.horaApertura())
+                .horaCierre(dto.horaCierre())
+                .anticipacionMaximaDias(dto.anticipacionMaximaDias())
+                .maxReservasMesPorUnidad(dto.maxReservasMesPorUnidad())
+                .bloqueaMorosos(dto.bloqueaMorosos())
                 .build();
     }
 
@@ -30,6 +35,11 @@ public class AmenityMapper {
                 .descripcion(entity.getDescripcion())
                 .capacidadMaxima(entity.getCapacidadMaxima())
                 .costo(entity.getCosto())
+                .horaApertura(entity.getHoraApertura())
+                .horaCierre(entity.getHoraCierre())
+                .anticipacionMaximaDias(entity.getAnticipacionMaximaDias())
+                .maxReservasMesPorUnidad(entity.getMaxReservasMesPorUnidad())
+                .bloqueaMorosos(entity.isBloqueaMorosos())
                 .habilitado(entity.isHabilitado())
                 .consorcioId(entity.getConsorcio() != null ? entity.getConsorcio().getId() : null)
                 .build();

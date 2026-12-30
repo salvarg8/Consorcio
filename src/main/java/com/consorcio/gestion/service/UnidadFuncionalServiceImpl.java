@@ -31,13 +31,26 @@ public class UnidadFuncionalServiceImpl implements UnidadFuncionalService {
         Consorcio consorcio = consorcioRepository.findById(consorcioId)
                 .orElseThrow(() -> new ResourceNotFoundException("Consorcio no encontrado con id: " + consorcioId));
 
-        if (unidadFuncionalRepository.existsByIdentificadorAndConsorcioId(request.getIdentificador(), consorcioId)) {
-            throw new BusinessException("El identificador de la unidad funcional ya existe para este consorcio");
-        }
-
-        UnidadFuncional unidad = unidadFuncionalMapper.toEntity(request);
+        UnidadFuncional unidad = unidadFuncionalRepository
+                .findByIdentificadorAndConsorcioId(request.getIdentificador(), consorcioId)
+                .map(existente -> reactivar(existente, request))
+                .orElseGet(() -> unidadFuncionalMapper.toEntity(request));
         unidad.setConsorcio(consorcio);
         return unidadFuncionalMapper.toResponseDTO(unidadFuncionalRepository.save(unidad));
+    }
+
+    /** El identificador es único por consorcio, así que volver a crear una unidad dada de baja la recupera. */
+    private UnidadFuncional reactivar(UnidadFuncional unidad, UnidadFuncionalRequestDTO request) {
+        if (unidad.isActiva()) {
+            throw new BusinessException("El identificador de la unidad funcional ya existe para este consorcio");
+        }
+        unidad.setActiva(true);
+        unidad.setPiso(request.getPiso());
+        unidad.setDescripcion(request.getDescripcion());
+        unidad.setCoeficiente(request.getCoeficiente());
+        unidad.setPropietario(null);
+        unidad.setInquilino(null);
+        return unidad;
     }
 
     @Transactional(readOnly = true)
@@ -80,8 +93,8 @@ public class UnidadFuncionalServiceImpl implements UnidadFuncionalService {
     public UnidadFuncionalResponseDTO assignOwner(Long unitId, Long userId, Long consorcioId) {
         UnidadFuncional unidad = getUnidadFuncionalEntityByConsorcio(unitId, consorcioId);
 
-        Usuario propietario = usuarioRepository.findById(userId)
-                .orElseThrow(() -> new ResourceNotFoundException("Usuario no encontrado con ID: " + userId));
+        Usuario propietario = usuarioRepository.findByIdAndConsorcioId(userId, consorcioId)
+                .orElseThrow(() -> new ResourceNotFoundException("Usuario no encontrado con ID: " + userId + " en este consorcio"));
 
         if (!propietario.isActivo()) {
             throw new BusinessException("No se puede asignar un propietario inactivo");
@@ -96,8 +109,8 @@ public class UnidadFuncionalServiceImpl implements UnidadFuncionalService {
     public UnidadFuncionalResponseDTO assignInquilino(Long unitId, Long userId, Long consorcioId) {
         UnidadFuncional unidad = getUnidadFuncionalEntityByConsorcio(unitId, consorcioId);
 
-        Usuario inquilino = usuarioRepository.findById(userId)
-                .orElseThrow(() -> new ResourceNotFoundException("Usuario no encontrado con ID: " + userId));
+        Usuario inquilino = usuarioRepository.findByIdAndConsorcioId(userId, consorcioId)
+                .orElseThrow(() -> new ResourceNotFoundException("Usuario no encontrado con ID: " + userId + " en este consorcio"));
 
         if (!inquilino.isActivo()) {
             throw new BusinessException("No se puede asignar un inquilino inactivo");

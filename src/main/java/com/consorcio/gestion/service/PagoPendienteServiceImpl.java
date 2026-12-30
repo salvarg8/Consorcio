@@ -4,10 +4,12 @@ import com.consorcio.gestion.dto.PagoPendienteRequestDTO;
 import com.consorcio.gestion.dto.PagoPendienteResponseDTO;
 import com.consorcio.gestion.entity.PagoPendiente;
 import com.consorcio.gestion.entity.UnidadFuncional;
+import com.consorcio.gestion.enums.EstadoInfraccion;
 import com.consorcio.gestion.enums.EstadoPago;
 import com.consorcio.gestion.exception.BusinessException;
 import com.consorcio.gestion.exception.ResourceNotFoundException;
 import com.consorcio.gestion.mapper.PagoPendienteMapper;
+import com.consorcio.gestion.repository.InfraccionRepository;
 import com.consorcio.gestion.repository.PagoPendienteRepository;
 import com.consorcio.gestion.repository.UnidadFuncionalRepository;
 import lombok.RequiredArgsConstructor;
@@ -26,6 +28,7 @@ public class PagoPendienteServiceImpl implements PagoPendienteService {
     private final PagoPendienteRepository pagoRepository;
     private final UnidadFuncionalRepository unidadFuncionalRepository;
     private final PagoPendienteMapper pagoPendienteMapper;
+    private final InfraccionRepository infraccionRepository;
 
     @Transactional
     public PagoPendienteResponseDTO create(PagoPendienteRequestDTO request, Long consorcioId) {
@@ -77,8 +80,18 @@ public class PagoPendienteServiceImpl implements PagoPendienteService {
 
         pago.setEstado(EstadoPago.PAGADO);
         pago.setFechaPago(LocalDateTime.now());
+        if (pago.getLiquidacionUnidad() != null) {
+            infraccionRepository
+                    .findByLiquidacionUnidadIdAndEstado(pago.getLiquidacionUnidad().getId(), EstadoInfraccion.PENDIENTE)
+                    .forEach(infraccion -> infraccion.setEstado(EstadoInfraccion.PAGADA));
+        }
         
         return pagoPendienteMapper.toResponseDTO(pagoRepository.save(pago));
+    }
+
+    @Transactional
+    public int marcarVencidos() {
+        return pagoRepository.marcarVencidos(LocalDate.now());
     }
 
     private PagoPendiente getPagoEntityByConsorcio(Long id, Long consorcioId) {

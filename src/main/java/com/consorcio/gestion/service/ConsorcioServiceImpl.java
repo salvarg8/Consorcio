@@ -5,6 +5,7 @@ import com.consorcio.gestion.dto.ConsorcioResponseDTO;
 import com.consorcio.gestion.entity.Administracion;
 import com.consorcio.gestion.entity.Consorcio;
 import com.consorcio.gestion.entity.Usuario;
+import com.consorcio.gestion.enums.RolUsuario;
 import com.consorcio.gestion.exception.BusinessException;
 import com.consorcio.gestion.exception.ResourceNotFoundException;
 import com.consorcio.gestion.mapper.ConsorcioMapper;
@@ -12,9 +13,12 @@ import com.consorcio.gestion.repository.AdministracionRepository;
 import com.consorcio.gestion.repository.ConsorcioRepository;
 import com.consorcio.gestion.security.SecurityService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Collection;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.stream.Collectors;
@@ -30,42 +34,46 @@ public class ConsorcioServiceImpl implements ConsorcioService {
 
     @Transactional(readOnly = true)
     public List<ConsorcioResponseDTO> getAllConsorcios() {
-        return consorcioRepository.findAll().stream()
+        Usuario usuario = securityService.getAuthenticatedUser();
+        Collection<Consorcio> consorcios = usuario.getRol() == RolUsuario.ADMIN
+                ? consorcioRepository.findByAdministracionIdIn(securityService.getAdministracionIdsForCurrentUser())
+                : usuario.getConsorcios();
+        return consorcios.stream()
+                .sorted(Comparator.comparing(Consorcio::getId))
                 .map(consorcioMapper::toDto)
                 .collect(Collectors.toList());
     }
 
     @Transactional(readOnly = true)
     public ConsorcioResponseDTO getConsorcioById(Long id) {
-        Consorcio consorcio = consorcioRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Consorcio no encontrado con id: " + id));
+        Consorcio consorcio = getConsorcioDeMiAdministracion(id);
         return consorcioMapper.toDto(consorcio);
     }
 
     @Transactional
     public ConsorcioResponseDTO createConsorcio(ConsorcioRequestDTO requestDTO) {
-        Administracion administracion = administracionRepository.findById(requestDTO.administracionId())
-                .orElseThrow(() -> new ResourceNotFoundException("Administración no encontrada con id: " + requestDTO.administracionId()));
+        if (requestDTO.administracionId() == null) {
+            throw new BusinessException("La administración es obligatoria");
+        }
+        Administracion administracion = getMiAdministracion(requestDTO.administracionId());
 
         Consorcio consorcio = consorcioMapper.toEntity(requestDTO);
         consorcio.setAdministracion(administracion);
         Consorcio savedConsorcio = consorcioRepository.save(consorcio);
+        securityService.getAuthenticatedUser().getConsorcios().add(savedConsorcio);
         return consorcioMapper.toDto(savedConsorcio);
     }
 
     @Transactional
     public ConsorcioResponseDTO updateConsorcio(Long id, ConsorcioRequestDTO requestDTO) {
-        Consorcio consorcio = consorcioRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Consorcio no encontrado con id: " + id));
+        Consorcio consorcio = getConsorcioDeMiAdministracion(id);
 
         consorcio.setNombre(requestDTO.nombre());
         consorcio.setDireccion(requestDTO.direccion());
         consorcio.setCiudad(requestDTO.ciudad());
         consorcio.setCuit(requestDTO.cuit());
         if (requestDTO.administracionId() != null) {
-            Administracion administracion = administracionRepository.findById(requestDTO.administracionId())
-                    .orElseThrow(() -> new ResourceNotFoundException("Administración no encontrada con id: " + requestDTO.administracionId()));
-            consorcio.setAdministracion(administracion);
+            consorcio.setAdministracion(getMiAdministracion(requestDTO.administracionId()));
         }
 
         Consorcio updatedConsorcio = consorcioRepository.save(consorcio);
@@ -74,8 +82,13 @@ public class ConsorcioServiceImpl implements ConsorcioService {
 
     @Transactional
     public void deleteConsorcio(Long id) {
-        Consorcio consorcio = consorcioRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Consorcio no encontrado con id: " + id));
+        Consorcio consorcio = getConsorcioDeMiAdministracion(id);
+        // El admin llega a su administración a través de sus consorcios: sin ninguno, no podría volver a entrar.
+        boolean conservaOtro = securityService.getAuthenticatedUser().getConsorcios().stream()
+                .anyMatch(otro -> !otro.getId().equals(id));
+        if (!conservaOtro) {
+            throw new BusinessException("No podés eliminar el único consorcio que tenés asignado");
+        }
         consorcioRepository.delete(consorcio);
     }
 
@@ -102,5 +115,21 @@ public class ConsorcioServiceImpl implements ConsorcioService {
         }
 
         return consorcioRepository.findIdsByAdministracionId(administracionIds.get(0));
+    }
+
+    /** Los consorcios ajenos se informan como inexistentes para no revelar que existen. */
+    private Consorcio getConsorcioDeMiAdministracion(Long id) {
+        return consorcioRepository.findById(id)
+                .filter(consorcio -> securityService.getAdministracionIdsForCurrentUser()
+                        .contains(consorcio.getAdministracion().getId()))
+                .orElseThrow(() -> new ResourceNotFoundException("Consorcio no encontrado con id: " + id));
+    }
+
+    private Administracion getMiAdministracion(Long administracionId) {
+        if (!securityService.getAdministracionIdsForCurrentUser().contains(administracionId)) {
+            throw new AccessDeniedException("El usuario no pertenece a la administración " + administracionId);
+        }
+        return administracionRepository.findById(administracionId)
+                .orElseThrow(() -> new ResourceNotFoundException("Administración no encontrada con id: " + administracionId));
     }
 }

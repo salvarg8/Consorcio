@@ -56,7 +56,7 @@ public class UnidadFuncionalController {
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'ENCARGADO', 'PROPIETARIO', 'INQUILINO')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'ENCARGADO') or @securityService.isOwnerOrTenantOfUnit(#id)")
     public ResponseEntity<ApiResponseDTO<UnidadFuncionalResponseDTO>> findById(@PathVariable Long id) {
         Long consorcioId = securityService.getConsorcioIdForCurrentUser();
         UnidadFuncionalResponseDTO response = unidadFuncionalService.findById(id, consorcioId);
@@ -103,7 +103,7 @@ public class UnidadFuncionalController {
     }
 
     @PatchMapping("/{id}/assign-tenant/{userId}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'PROPIETARIO')")
+    @PreAuthorize("hasRole('ADMIN') or (hasRole('PROPIETARIO') and @securityService.isOwnerOfUnit(#id))")
     public ResponseEntity<ApiResponseDTO<UnidadFuncionalResponseDTO>> assignTenant(
             @PathVariable Long id,
             @PathVariable Long userId) {
