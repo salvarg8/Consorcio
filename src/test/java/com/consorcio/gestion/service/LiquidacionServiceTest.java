@@ -71,6 +71,8 @@ public class LiquidacionServiceTest {
 
     @Mock
     private CuentaCorrienteService cuentaCorrienteService;
+    @Mock
+    private org.springframework.context.ApplicationEventPublisher eventos;
 
     @InjectMocks
     private LiquidacionServiceImpl liquidacionService;

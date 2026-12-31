@@ -7,6 +7,7 @@ import com.consorcio.gestion.exception.BusinessException;
 import com.consorcio.gestion.repository.CobroRepository;
 import com.consorcio.gestion.repository.ConsorcioRepository;
 import com.consorcio.gestion.repository.InfraccionRepository;
+import com.consorcio.gestion.repository.LiquidacionUnidadRepository;
 import com.consorcio.gestion.repository.PagoPendienteRepository;
 import com.consorcio.gestion.repository.ReservaAmenityRepository;
 import com.consorcio.gestion.repository.UnidadFuncionalRepository;
@@ -35,6 +36,7 @@ public class SecurityService {
     private final PagoPendienteRepository pagoPendienteRepository;
     private final CobroRepository cobroRepository;
     private final InfraccionRepository infraccionRepository;
+    private final LiquidacionUnidadRepository liquidacionUnidadRepository;
     private final ReservaAmenityRepository reservaAmenityRepository;
 
     public boolean isOwner(Long userId) {
@@ -69,6 +71,11 @@ public class SecurityService {
 
     public boolean isCollectionOfOwnUnit(Long cobroId) {
         return cobroRepository.findUnidadFuncionalIdById(cobroId).map(this::isOwnerOrTenantOfUnit).orElse(false);
+    }
+
+    public boolean isExpensaOfOwnUnit(Long liquidacionUnidadId) {
+        return liquidacionUnidadRepository.findUnidadFuncionalIdById(liquidacionUnidadId)
+                .map(this::isOwnerOrTenantOfUnit).orElse(false);
     }
 
     public boolean isInfractionOfOwnUnit(Long infraccionId) {

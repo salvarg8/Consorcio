@@ -50,4 +50,6 @@ public interface ReservaAmenityRepository extends JpaRepository<ReservaAmenity, 
     @Query("SELECT r FROM ReservaAmenity r JOIN FETCH r.amenity WHERE r.unidadFuncional.consorcio.id = :consorcioId "
             + "AND r.estado = EstadoReserva.CONFIRMADA AND r.liquidacionUnidad IS NULL AND r.fecha <= :hasta")
     List<ReservaAmenity> findSinLiquidar(@Param("consorcioId") Long consorcioId, @Param("hasta") LocalDate hasta);
+
+    List<ReservaAmenity> findByLiquidacionUnidadIdOrderByFecha(Long liquidacionUnidadId);
 }

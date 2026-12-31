@@ -32,5 +32,7 @@ public interface InfraccionRepository extends JpaRepository<Infraccion, Long>, J
             + "AND i.estado = EstadoInfraccion.PENDIENTE AND i.liquidacionUnidad IS NULL AND i.fecha <= :hasta")
     List<Infraccion> findSinLiquidar(@Param("consorcioId") Long consorcioId, @Param("hasta") LocalDate hasta);
 
+    List<Infraccion> findByLiquidacionUnidadIdOrderByFecha(Long liquidacionUnidadId);
+
     List<Infraccion> findByLiquidacionUnidadIdAndEstado(Long liquidacionUnidadId, EstadoInfraccion estado);
 }
