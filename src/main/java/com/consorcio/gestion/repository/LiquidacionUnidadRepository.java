@@ -18,7 +18,8 @@ public interface LiquidacionUnidadRepository extends JpaRepository<LiquidacionUn
     void deleteFisicoPorLiquidacion(@Param("liquidacionId") Long liquidacionId);
 
     @Query("SELECT new com.consorcio.gestion.dto.MiLiquidacionDTO(d.id, l.periodo, u.identificador, l.gastoComunMes, "
-            + "d.coeficienteAplicado, d.expensaBaseCalculada, d.totalInfraccionesMes, d.totalAmenitiesMes, d.totalPagar) "
+            + "d.coeficienteAplicado, d.expensaBaseCalculada, d.totalOrdinarias, d.totalExtraordinarias, d.totalFondoReserva, "
+            + "d.totalPropietario, d.totalInfraccionesMes, d.totalAmenitiesMes, d.totalPagar) "
             + "FROM LiquidacionUnidad d JOIN d.liquidacionMensual l JOIN d.unidadFuncional u "
             + "WHERE l.consorcio.id = :consorcioId AND l.estado = EstadoLiquidacion.PUBLICADA "
             + "AND (u.propietario.id = :usuarioId OR u.inquilino.id = :usuarioId)")

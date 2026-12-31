@@ -28,8 +28,8 @@ class CicloLiquidacionIntegrationTest extends IntegrationTestBase {
     }
 
     private long generar(Object gasto) throws Exception {
-        return data(post(adminA, url("/generar"), Map.of("periodo", periodo, "gastoComunMes", gasto))
-                .andExpect(status().isCreated())).get("id").asLong();
+        cargarGasto(periodo, gasto);
+        return data(post(adminA, url("/generar"), Map.of("periodo", periodo)).andExpect(status().isCreated())).get("id").asLong();
     }
 
     private ResultActions publicar(long id, LocalDate vencimiento) throws Exception {
@@ -59,7 +59,8 @@ class CicloLiquidacionIntegrationTest extends IntegrationTestBase {
     void elBorradorSeRecalculaYSeAnulaDejandoLibreElPeriodo() throws Exception {
         long id = generar(1000);
         multar(300);
-        put(adminA, url("/" + id), Map.of("gastoComunMes", 2000)).andExpect(status().isOk())
+        cargarGasto(periodo, 1000);
+        put(adminA, url("/" + id), null).andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.gastoComunMes").value(2000)).andExpect(jsonPath("$.data.detalles.length()").value(2));
         get(adminA, url("")).andExpect(jsonPath("$.data.length()").value(1))
                 .andExpect(jsonPath("$.data[0].totalPagar").value(2300.0));
@@ -74,7 +75,7 @@ class CicloLiquidacionIntegrationTest extends IntegrationTestBase {
         long id = generar(1000);
         multar(300);
         publicar(id, hoy).andExpect(status().isBadRequest());
-        put(adminA, url("/" + id), Map.of("gastoComunMes", 1000)).andExpect(status().isOk());
+        put(adminA, url("/" + id), null).andExpect(status().isOk());
         publicar(id, hoy).andExpect(status().isOk());
     }
 
@@ -82,7 +83,7 @@ class CicloLiquidacionIntegrationTest extends IntegrationTestBase {
     void loPublicadoNoSeRecalculaNiSeAnula() throws Exception {
         long id = generar(1000);
         publicar(id, hoy).andExpect(status().isOk());
-        put(adminA, url("/" + id), Map.of("gastoComunMes", 1)).andExpect(status().isBadRequest());
+        put(adminA, url("/" + id), null).andExpect(status().isBadRequest());
         delete(adminA, url("/" + id)).andExpect(status().isBadRequest());
         publicar(id, hoy).andExpect(status().isBadRequest());
     }
@@ -117,7 +118,8 @@ class CicloLiquidacionIntegrationTest extends IntegrationTestBase {
     }
 
     private long generarMes(YearMonth mes) throws Exception {
-        return data(post(adminA, url("/generar"), Map.of("periodo", mes.toString(), "gastoComunMes", 1000))
+        cargarGasto(mes, 1000);
+        return data(post(adminA, url("/generar"), Map.of("periodo", mes.toString()))
                 .andExpect(status().isCreated())).get("id").asLong();
     }
 

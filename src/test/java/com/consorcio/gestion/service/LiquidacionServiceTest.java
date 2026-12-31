@@ -3,12 +3,16 @@ package com.consorcio.gestion.service;
 import com.consorcio.gestion.dto.ConsorcioRequestDTO;
 import com.consorcio.gestion.dto.LiquidacionMensualResponseDTO;
 import com.consorcio.gestion.entity.Consorcio;
+import com.consorcio.gestion.entity.Gasto;
 import com.consorcio.gestion.entity.LiquidacionMensual;
 import com.consorcio.gestion.entity.LiquidacionUnidad;
 import com.consorcio.gestion.entity.UnidadFuncional;
 import com.consorcio.gestion.enums.EstadoLiquidacion;
+import com.consorcio.gestion.enums.PagadorGasto;
+import com.consorcio.gestion.enums.TipoGasto;
 import com.consorcio.gestion.exception.BusinessException;
 import com.consorcio.gestion.repository.ConsorcioRepository;
+import com.consorcio.gestion.repository.GastoRepository;
 import com.consorcio.gestion.repository.InfraccionRepository;
 import com.consorcio.gestion.repository.LiquidacionMensualRepository;
 import com.consorcio.gestion.repository.LiquidacionUnidadRepository;
@@ -49,6 +53,9 @@ public class LiquidacionServiceTest {
 
     @Mock
     private UnidadFuncionalRepository unidadFuncionalRepository;
+
+    @Mock
+    private GastoRepository gastoRepository;
 
     @Mock
     private InfraccionRepository infraccionRepository;
@@ -94,6 +101,11 @@ public class LiquidacionServiceTest {
                 .build();
     }
 
+    private void conGasto(String periodo, BigDecimal monto) {
+        when(gastoRepository.findByConsorcioIdAndPeriodo(1L, periodo)).thenReturn(List.of(Gasto.builder()
+                .monto(monto).tipo(TipoGasto.ORDINARIO).pagador(PagadorGasto.INQUILINO).build()));
+    }
+
     @Test
     void generar_Success() {
         String periodo = "2023-10";
@@ -102,6 +114,7 @@ public class LiquidacionServiceTest {
         when(liquidacionMensualRepository.findByConsorcioIdAndPeriodo(1L, periodo)).thenReturn(Optional.empty());
         when(consorcioRepository.findById(1L)).thenReturn(Optional.of(consorcioEntity));
         when(unidadFuncionalRepository.findAllByConsorcioIdAndActivaTrue(1L)).thenReturn(List.of(uf1, uf2));
+        conGasto(periodo, gastoComun);
 
 
         LiquidacionMensual savedLiquidacion = LiquidacionMensual.builder()
@@ -120,7 +133,7 @@ public class LiquidacionServiceTest {
             return lu;
         });
 
-        LiquidacionMensualResponseDTO response = liquidacionService.generar(periodo, gastoComun, 1L);
+        LiquidacionMensualResponseDTO response = liquidacionService.generar(periodo, 1L);
 
         assertNotNull(response);
         assertEquals(2, response.getDetalles().size());
@@ -141,8 +154,9 @@ public class LiquidacionServiceTest {
         when(liquidacionMensualRepository.findByConsorcioIdAndPeriodo(1L, periodo)).thenReturn(Optional.empty());
         when(consorcioRepository.findById(1L)).thenReturn(Optional.of(consorcioEntity));
         when(unidadFuncionalRepository.findAllByConsorcioIdAndActivaTrue(1L)).thenReturn(List.of(uf1, uf2));
+        conGasto(periodo, gastoComun);
 
-        assertThrows(BusinessException.class, () -> liquidacionService.generar(periodo, gastoComun, 1L));
+        assertThrows(BusinessException.class, () -> liquidacionService.generar(periodo, 1L));
         
         verify(liquidacionMensualRepository, never()).save(any());
     }
@@ -155,7 +169,7 @@ public class LiquidacionServiceTest {
         when(liquidacionMensualRepository.findByConsorcioIdAndPeriodo(1L, periodo))
                 .thenReturn(Optional.of(new LiquidacionMensual()));
 
-        assertThrows(BusinessException.class, () -> liquidacionService.generar(periodo, gastoComun, 1L));
+        assertThrows(BusinessException.class, () -> liquidacionService.generar(periodo, 1L));
         
         verify(consorcioRepository, never()).findById(anyLong());
     }
@@ -175,6 +189,10 @@ public class LiquidacionServiceTest {
                 .id(1L)
                 .liquidacionMensual(liquidacion)
                 .unidadFuncional(uf1)
+                .totalOrdinarias(new BigDecimal("4000.00"))
+                .totalExtraordinarias(BigDecimal.ZERO)
+                .totalFondoReserva(BigDecimal.ZERO)
+                .totalPropietario(BigDecimal.ZERO)
                 .totalPagar(new BigDecimal("4000.00"))
                 .build();
         liquidacion.getLiquidacionesUnidad().add(lu1);
@@ -182,6 +200,7 @@ public class LiquidacionServiceTest {
         when(liquidacionMensualRepository.findById(1L)).thenReturn(Optional.of(liquidacion));
         uf1.setCoeficiente(BigDecimal.ONE);
         when(unidadFuncionalRepository.findAllByConsorcioIdAndActivaTrue(1L)).thenReturn(List.of(uf1));
+        conGasto("2023-10", new BigDecimal("4000"));
         when(pagoPendienteRepository.existsByUnidadFuncionalIdAndConcepto(anyLong(), anyString())).thenReturn(false);
 
         LiquidacionMensualResponseDTO response = liquidacionService.publicar(1L, consorcioEntity.getId(), true, null);

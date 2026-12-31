@@ -28,8 +28,9 @@ class MiCuentaIntegrationTest extends IntegrationTestBase {
         post(adminA, "/infractions", Map.of("unidadFuncionalId", unidadA.getId(), "fecha", hoy,
                 "motivo", "Ruidos", "montoPenalizacion", 300)).andExpect(status().isCreated());
         String liquidaciones = "/liquidaciones/%s?consorcioId=" + consorcioA.getId();
+        cargarGasto(YearMonth.from(hoy), 1000);
         long id = data(post(adminA, liquidaciones.formatted("generar"),
-                Map.of("periodo", YearMonth.from(hoy).toString(), "gastoComunMes", 1000))).get("id").asLong();
+                Map.of("periodo", YearMonth.from(hoy).toString()))).get("id").asLong();
 
         get(propietarioA, "/me/liquidaciones").andExpect(jsonPath("$.data.totalElements").value(0));
         post(adminA, liquidaciones.formatted(id + "/publicar"), Map.of("generarPagosPendientes", true)).andExpect(status().isOk());

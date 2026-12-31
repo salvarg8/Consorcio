@@ -4,6 +4,7 @@ import com.consorcio.gestion.dto.LiquidacionMensualResponseDTO;
 import com.consorcio.gestion.dto.LiquidacionResumenDTO;
 import com.consorcio.gestion.dto.LiquidacionUnidadResponseDTO;
 import com.consorcio.gestion.entity.Consorcio;
+import com.consorcio.gestion.entity.Gasto;
 import com.consorcio.gestion.entity.Infraccion;
 import com.consorcio.gestion.entity.LiquidacionMensual;
 import com.consorcio.gestion.entity.LiquidacionUnidad;
@@ -12,9 +13,12 @@ import com.consorcio.gestion.entity.ReservaAmenity;
 import com.consorcio.gestion.entity.UnidadFuncional;
 import com.consorcio.gestion.enums.EstadoLiquidacion;
 import com.consorcio.gestion.enums.EstadoPago;
+import com.consorcio.gestion.enums.PagadorGasto;
+import com.consorcio.gestion.enums.TipoGasto;
 import com.consorcio.gestion.exception.BusinessException;
 import com.consorcio.gestion.exception.ResourceNotFoundException;
 import com.consorcio.gestion.repository.ConsorcioRepository;
+import com.consorcio.gestion.repository.GastoRepository;
 import com.consorcio.gestion.repository.InfraccionRepository;
 import com.consorcio.gestion.repository.LiquidacionMensualRepository;
 import com.consorcio.gestion.repository.LiquidacionUnidadRepository;
@@ -56,9 +60,14 @@ public class LiquidacionServiceImpl implements LiquidacionService {
         }
     }
 
+    private static final List<Function<LiquidacionUnidad, BigDecimal>> IMPORTES = List.of(
+            LiquidacionUnidad::getTotalPagar, LiquidacionUnidad::getTotalOrdinarias, LiquidacionUnidad::getTotalExtraordinarias,
+            LiquidacionUnidad::getTotalFondoReserva, LiquidacionUnidad::getTotalPropietario);
+
     private final LiquidacionMensualRepository liquidacionMensualRepository;
     private final LiquidacionUnidadRepository liquidacionUnidadRepository;
     private final UnidadFuncionalRepository unidadFuncionalRepository;
+    private final GastoRepository gastoRepository;
     private final InfraccionRepository infraccionRepository;
     private final ReservaAmenityRepository reservaAmenityRepository;
     private final PagoPendienteRepository pagoPendienteRepository;
@@ -66,19 +75,20 @@ public class LiquidacionServiceImpl implements LiquidacionService {
 
     @Override
     @Transactional
-    public LiquidacionMensualResponseDTO generar(String periodo, BigDecimal gastoComunMes, Long consorcioId) {
+    public LiquidacionMensualResponseDTO generar(String periodo, Long consorcioId) {
         if (liquidacionMensualRepository.findByConsorcioIdAndPeriodo(consorcioId, periodo).isPresent()) {
             throw new BusinessException("Ya existe una liquidación para el período " + periodo + " en este consorcio");
         }
 
         Consorcio consorcio = consorcioRepository.findById(consorcioId)
                 .orElseThrow(() -> new ResourceNotFoundException("Consorcio no encontrado"));
-        List<LiquidacionUnidad> detalles = calcular(gastoComunMes, consorcioId, buscarCargos(periodo, consorcioId));
+        List<Gasto> gastos = buscarGastos(periodo, consorcioId);
+        List<LiquidacionUnidad> detalles = calcular(gastos, consorcioId, buscarCargos(periodo, consorcioId));
 
         LiquidacionMensual liquidacion = liquidacionMensualRepository.save(LiquidacionMensual.builder()
                 .consorcio(consorcio)
                 .periodo(periodo)
-                .gastoComunMes(gastoComunMes)
+                .gastoComunMes(sumar(gastos, Gasto::getMonto))
                 .estado(EstadoLiquidacion.BORRADOR)
                 .liquidacionesUnidad(new ArrayList<>())
                 .build());
@@ -94,14 +104,15 @@ public class LiquidacionServiceImpl implements LiquidacionService {
 
     @Override
     @Transactional
-    public LiquidacionMensualResponseDTO recalcular(Long id, BigDecimal gastoComunMes, Long consorcioId) {
+    public LiquidacionMensualResponseDTO recalcular(Long id, Long consorcioId) {
         String periodo = getBorrador(id, consorcioId).getPeriodo();
-        List<LiquidacionUnidad> detalles = calcular(gastoComunMes, consorcioId, buscarCargos(periodo, consorcioId));
+        List<Gasto> gastos = buscarGastos(periodo, consorcioId);
+        List<LiquidacionUnidad> detalles = calcular(gastos, consorcioId, buscarCargos(periodo, consorcioId));
 
         // El borrado vacía el contexto de persistencia: hay que volver a leer la liquidación.
         liquidacionUnidadRepository.deleteFisicoPorLiquidacion(id);
         LiquidacionMensual liquidacion = getBorrador(id, consorcioId);
-        liquidacion.setGastoComunMes(gastoComunMes);
+        liquidacion.setGastoComunMes(sumar(gastos, Gasto::getMonto));
         guardarDetalles(liquidacion, detalles);
         return mapToResponseDTO(liquidacion);
     }
@@ -148,20 +159,25 @@ public class LiquidacionServiceImpl implements LiquidacionService {
         return liquidacion;
     }
 
-    /** Evita publicar un borrador que quedó viejo porque después cambiaron multas, reservas o unidades. */
+    /** Evita publicar un borrador que quedó viejo porque después cambiaron gastos, multas, reservas o unidades. */
     private void verificarVigente(LiquidacionMensual liquidacion, Cargos cargos) {
-        Map<Long, BigDecimal> actuales = calcular(
-                liquidacion.getGastoComunMes(), liquidacion.getConsorcio().getId(), cargos).stream()
-                .collect(Collectors.toMap(d -> d.getUnidadFuncional().getId(), LiquidacionUnidad::getTotalPagar));
+        Long consorcioId = liquidacion.getConsorcio().getId();
+        Map<Long, LiquidacionUnidad> actuales = calcular(
+                buscarGastos(liquidacion.getPeriodo(), consorcioId), consorcioId, cargos).stream()
+                .collect(Collectors.toMap(d -> d.getUnidadFuncional().getId(), Function.identity()));
         List<LiquidacionUnidad> guardados = liquidacion.getLiquidacionesUnidad();
         boolean vigente = guardados.size() == actuales.size() && guardados.stream().allMatch(d -> {
-            BigDecimal actual = actuales.get(d.getUnidadFuncional().getId());
-            return actual != null && actual.compareTo(d.getTotalPagar()) == 0;
+            LiquidacionUnidad actual = actuales.get(d.getUnidadFuncional().getId());
+            return actual != null && IMPORTES.stream().allMatch(importe -> iguales(importe.apply(actual), importe.apply(d)));
         });
         if (!vigente) {
-            throw new BusinessException("Hubo cambios en unidades, multas o reservas después de generar el borrador. "
+            throw new BusinessException("Hubo cambios en gastos, unidades, multas o reservas después de generar el borrador. "
                     + "Recalculalo antes de publicar");
         }
+    }
+
+    private static boolean iguales(BigDecimal a, BigDecimal b) {
+        return a != null && b != null && a.compareTo(b) == 0;
     }
 
     /** Devuelve false si la unidad ya tenía un pago de esas expensas. */
@@ -216,7 +232,15 @@ public class LiquidacionServiceImpl implements LiquidacionService {
         }
     }
 
-    private List<LiquidacionUnidad> calcular(BigDecimal gastoComunMes, Long consorcioId, Cargos cargos) {
+    private List<Gasto> buscarGastos(String periodo, Long consorcioId) {
+        List<Gasto> gastos = gastoRepository.findByConsorcioIdAndPeriodo(consorcioId, periodo);
+        if (gastos.isEmpty()) {
+            throw new BusinessException("No hay gastos cargados en " + periodo + ". Cargalos antes de liquidar");
+        }
+        return gastos;
+    }
+
+    private List<LiquidacionUnidad> calcular(List<Gasto> gastos, Long consorcioId, Cargos cargos) {
         List<UnidadFuncional> unidades = unidadFuncionalRepository.findAllByConsorcioIdAndActivaTrue(consorcioId);
         if (unidades.isEmpty()) {
             throw new BusinessException("No hay unidades funcionales activas en el consorcio");
@@ -229,24 +253,57 @@ public class LiquidacionServiceImpl implements LiquidacionService {
             throw new BusinessException("La suma de los coeficientes de las unidades activas debe ser 1.00000000");
         }
 
-        List<BigDecimal> expensas = Prorrateo.repartir(
-                gastoComunMes, unidades.stream().map(UnidadFuncional::getCoeficiente).toList());
+        List<LiquidacionUnidad> detalles = unidades.stream()
+                .map(unidad -> LiquidacionUnidad.builder()
+                        .unidadFuncional(unidad)
+                        .coeficienteAplicado(unidad.getCoeficiente())
+                        .totalOrdinarias(BigDecimal.ZERO)
+                        .totalExtraordinarias(BigDecimal.ZERO)
+                        .totalFondoReserva(BigDecimal.ZERO)
+                        .totalPropietario(BigDecimal.ZERO)
+                        .build())
+                .toList();
+        repartir(gastos, detalles);
 
-        List<LiquidacionUnidad> detalles = new ArrayList<>();
-        for (int i = 0; i < unidades.size(); i++) {
-            UnidadFuncional unidad = unidades.get(i);
+        for (LiquidacionUnidad detalle : detalles) {
+            UnidadFuncional unidad = detalle.getUnidadFuncional();
+            BigDecimal expensa = detalle.getTotalOrdinarias().add(detalle.getTotalExtraordinarias())
+                    .add(detalle.getTotalFondoReserva());
             BigDecimal infracciones = sumar(cargos.infraccionesDe(unidad), Infraccion::getMontoPenalizacion);
             BigDecimal amenities = sumar(cargos.reservasDe(unidad), reserva -> reserva.getAmenity().getCosto());
-            detalles.add(LiquidacionUnidad.builder()
-                    .unidadFuncional(unidad)
-                    .coeficienteAplicado(unidad.getCoeficiente())
-                    .expensaBaseCalculada(expensas.get(i))
-                    .totalInfraccionesMes(infracciones)
-                    .totalAmenitiesMes(amenities)
-                    .totalPagar(expensas.get(i).add(infracciones).add(amenities).setScale(2, RoundingMode.HALF_UP))
-                    .build());
+            detalle.setExpensaBaseCalculada(expensa);
+            detalle.setTotalInfraccionesMes(infracciones);
+            detalle.setTotalAmenitiesMes(amenities);
+            detalle.setTotalPagar(expensa.add(infracciones).add(amenities).setScale(2, RoundingMode.HALF_UP));
         }
         return detalles;
+    }
+
+    /** Prorratea por separado cada combinación de tipo y pagador, para que todos los subtotales cierren en centavos. */
+    private static void repartir(List<Gasto> gastos, List<LiquidacionUnidad> detalles) {
+        List<BigDecimal> coeficientes = detalles.stream().map(LiquidacionUnidad::getCoeficienteAplicado).toList();
+        for (TipoGasto tipo : TipoGasto.values()) {
+            for (PagadorGasto pagador : PagadorGasto.values()) {
+                BigDecimal total = sumar(gastos.stream()
+                        .filter(gasto -> gasto.getTipo() == tipo && gasto.getPagador() == pagador).toList(), Gasto::getMonto);
+                List<BigDecimal> partes = Prorrateo.repartir(total, coeficientes);
+                for (int i = 0; i < detalles.size(); i++) {
+                    acumular(detalles.get(i), tipo, pagador, partes.get(i));
+                }
+            }
+        }
+    }
+
+    private static void acumular(LiquidacionUnidad detalle, TipoGasto tipo, PagadorGasto pagador, BigDecimal parte) {
+        switch (tipo) {
+            case ORDINARIO -> detalle.setTotalOrdinarias(detalle.getTotalOrdinarias().add(parte));
+            case EXTRAORDINARIO -> detalle.setTotalExtraordinarias(detalle.getTotalExtraordinarias().add(parte));
+            case FONDO_RESERVA -> detalle.setTotalFondoReserva(detalle.getTotalFondoReserva().add(parte));
+            default -> throw new IllegalStateException("Tipo de gasto sin reparto: " + tipo);
+        }
+        if (pagador == PagadorGasto.PROPIETARIO) {
+            detalle.setTotalPropietario(detalle.getTotalPropietario().add(parte));
+        }
     }
 
     @Override
@@ -265,6 +322,10 @@ public class LiquidacionServiceImpl implements LiquidacionService {
                         .unidadFuncionalIdentificador(lu.getUnidadFuncional().getIdentificador())
                         .coeficienteAplicado(lu.getCoeficienteAplicado())
                         .expensaBaseCalculada(lu.getExpensaBaseCalculada())
+                        .totalOrdinarias(lu.getTotalOrdinarias())
+                        .totalExtraordinarias(lu.getTotalExtraordinarias())
+                        .totalFondoReserva(lu.getTotalFondoReserva())
+                        .totalPropietario(lu.getTotalPropietario())
                         .totalInfraccionesMes(lu.getTotalInfraccionesMes())
                         .totalAmenitiesMes(lu.getTotalAmenitiesMes())
                         .totalPagar(lu.getTotalPagar())

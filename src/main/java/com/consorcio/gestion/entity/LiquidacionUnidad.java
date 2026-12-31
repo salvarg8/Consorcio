@@ -50,6 +50,20 @@ public class LiquidacionUnidad {
     @Column(name = "expensa_base_calculada", nullable = false)
     private BigDecimal expensaBaseCalculada;
 
+    // Desglose de la expensa; null en las liquidaciones anteriores a la carga de gastos.
+    @Column(name = "total_ordinarias")
+    private BigDecimal totalOrdinarias;
+
+    @Column(name = "total_extraordinarias")
+    private BigDecimal totalExtraordinarias;
+
+    @Column(name = "total_fondo_reserva")
+    private BigDecimal totalFondoReserva;
+
+    /** Parte de la expensa a cargo del propietario; el resto es del inquilino. */
+    @Column(name = "total_propietario")
+    private BigDecimal totalPropietario;
+
     @Column(name = "total_infracciones_mes", nullable = false)
     private BigDecimal totalInfraccionesMes;
 

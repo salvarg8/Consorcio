@@ -22,12 +22,15 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
  * Levanta la aplicación completa contra H2. Los datos se confirman (sin rollback) para que cada
@@ -119,6 +122,13 @@ abstract class IntegrationTestBase {
                 .propietario(propietario).inquilino(inquilino).build();
         em.persist(unidad);
         return unidad;
+    }
+
+    /** Carga un gasto ordinario: es lo que después reparte la liquidación del período. */
+    protected long cargarGasto(Object periodo, Object monto) throws Exception {
+        return data(post(adminA, "/expenses", Map.of("periodo", periodo.toString(), "fecha", LocalDate.now(),
+                "descripcion", "Gasto", "monto", monto, "rubro", "OTROS", "tipo", "ORDINARIO"))
+                .andExpect(status().isCreated())).get("id").asLong();
     }
 
     protected ResultActions llamar(Usuario usuario, HttpMethod metodo, String url, Object body) throws Exception {
