@@ -1,5 +1,6 @@
 package com.consorcio.gestion.integration;
 
+import com.consorcio.gestion.security.UsuarioPrincipal;
 import com.consorcio.gestion.entity.Administracion;
 import com.consorcio.gestion.entity.Amenity;
 import com.consorcio.gestion.entity.Consorcio;
@@ -141,7 +142,7 @@ abstract class IntegrationTestBase {
 
     protected ResultActions llamar(Usuario usuario, HttpMethod metodo, String url, Object body) throws Exception {
         MockHttpServletRequestBuilder peticion = request(metodo, "/api/v1" + url)
-                .with(user(usuario.getEmail()).roles(usuario.getRol().name()));
+                .with(user(new UsuarioPrincipal(usuario)));
         if (body != null) {
             peticion.contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(body));
         }

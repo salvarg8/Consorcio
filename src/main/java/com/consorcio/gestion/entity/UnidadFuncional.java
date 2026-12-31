@@ -1,5 +1,9 @@
 package com.consorcio.gestion.entity;
 
+import jakarta.persistence.EntityListeners;
+import org.springframework.data.jpa.domain.support.AuditingEntityListener;
+import org.springframework.data.annotation.LastModifiedBy;
+import org.springframework.data.annotation.CreatedBy;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -31,6 +35,7 @@ import java.util.List;
 import java.util.Set;
 
 @Entity
+@EntityListeners(AuditingEntityListener.class)
 @Table(name = "unidades_funcionales", uniqueConstraints = {@UniqueConstraint(columnNames = {"identificador", "consorcio_id"})})
 @Data
 @NoArgsConstructor
@@ -96,11 +101,17 @@ public class UnidadFuncional {
     @UpdateTimestamp
     private LocalDateTime updatedAt;
 
-    @ManyToOne
-    @JoinColumn(name = "created_by_id")
+    @CreatedBy
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "created_by_id", updatable = false)
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
     private Usuario createdBy;
 
-    @ManyToOne
+    @LastModifiedBy
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "updated_by_id")
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
     private Usuario updatedBy;
 }

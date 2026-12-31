@@ -73,6 +73,10 @@ public class InfraccionServiceImpl implements InfraccionService {
                     + ": queda pagada al registrar el pago de esas expensas");
         }
 
+        if (!infraccion.getEstado().puedePasarA(request.estado())) {
+            throw new BusinessException("Una infracción " + infraccion.getEstado() + " no puede pasar a " + request.estado());
+        }
+
         infraccion.setEstado(request.estado());
         return infraccionMapper.toResponseDTO(infraccionRepository.save(infraccion));
     }

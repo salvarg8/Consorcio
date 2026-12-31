@@ -14,5 +14,7 @@ public interface UnidadFuncionalService {
     void delete(Long id, Long consorcioId);
     UnidadFuncionalResponseDTO assignOwner(Long unitId, Long userId, Long consorcioId);
     UnidadFuncionalResponseDTO assignInquilino(Long unitId, Long userId, Long consorcioId);
+    UnidadFuncionalResponseDTO removeOwner(Long unitId, Long consorcioId);
+    UnidadFuncionalResponseDTO removeInquilino(Long unitId, Long consorcioId);
     UnidadFuncional getUnidadFuncionalEntityByConsorcio(Long id, Long consorcioId);
 }

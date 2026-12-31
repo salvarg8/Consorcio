@@ -113,4 +113,20 @@ public class UnidadFuncionalController {
                 ApiResponseDTO.success(response, "Inquilino asignado exitosamente")
         );
     }
+
+    @DeleteMapping("/{id}/owner")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<ApiResponseDTO<UnidadFuncionalResponseDTO>> removeOwner(@PathVariable Long id) {
+        Long consorcioId = securityService.getConsorcioIdForCurrentUser();
+        return ResponseEntity.ok(ApiResponseDTO.success(
+                unidadFuncionalService.removeOwner(id, consorcioId), "La unidad quedó sin propietario"));
+    }
+
+    @DeleteMapping("/{id}/tenant")
+    @PreAuthorize("hasRole('ADMIN') or (hasRole('PROPIETARIO') and @securityService.isOwnerOfUnit(#id))")
+    public ResponseEntity<ApiResponseDTO<UnidadFuncionalResponseDTO>> removeTenant(@PathVariable Long id) {
+        Long consorcioId = securityService.getConsorcioIdForCurrentUser();
+        return ResponseEntity.ok(ApiResponseDTO.success(
+                unidadFuncionalService.removeInquilino(id, consorcioId), "La unidad quedó sin inquilino"));
+    }
 }

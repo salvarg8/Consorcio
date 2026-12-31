@@ -1,5 +1,6 @@
 package com.consorcio.gestion.service;
 
+import java.util.Optional;
 import com.consorcio.gestion.dto.UsuarioRequestDTO;
 import com.consorcio.gestion.dto.UsuarioResponseDTO;
 import com.consorcio.gestion.entity.Consorcio;
@@ -32,19 +33,34 @@ public class UsuarioServiceImpl implements UsuarioService {
         if (request.password() == null || request.password().isBlank()) {
             throw new BusinessException("La contraseña es obligatoria");
         }
-        if (usuarioRepository.existsByEmail(request.email())) {
+        Optional<Usuario> existente = usuarioRepository.findByEmail(request.email());
+        if (existente.filter(Usuario::isActivo).isPresent()) {
             throw new BusinessException("El email ya está registrado");
         }
 
         Consorcio consorcio = consorcioRepository.findById(consorcioId)
                 .orElseThrow(() -> new ResourceNotFoundException("Consorcio no encontrado con id: " + consorcioId));
 
-        Usuario usuario = usuarioMapper.toEntity(request);
+        Usuario usuario = existente.map(baja -> reactivar(baja, request))
+                .orElseGet(() -> usuarioMapper.toEntity(request));
         usuario.setPassword(passwordEncoder.encode(request.password()));
         usuario.getConsorcios().add(consorcio);
-        
+
         Usuario saved = usuarioRepository.save(usuario);
         return usuarioMapper.toResponseDTO(saved);
+    }
+
+    /**
+     * El email es único, así que volver a crear un usuario dado de baja lo recupera. Vuelve sin los
+     * consorcios que tenía: podrían ser de otra administración.
+     */
+    private Usuario reactivar(Usuario usuario, UsuarioRequestDTO request) {
+        usuario.setActivo(true);
+        usuario.setNombre(request.nombre());
+        usuario.setApellido(request.apellido());
+        usuario.setRol(request.rol());
+        usuario.getConsorcios().clear();
+        return usuario;
     }
 
     @Transactional(readOnly = true)

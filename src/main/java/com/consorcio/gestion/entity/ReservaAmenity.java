@@ -1,5 +1,9 @@
 package com.consorcio.gestion.entity;
 
+import jakarta.persistence.EntityListeners;
+import org.springframework.data.jpa.domain.support.AuditingEntityListener;
+import org.springframework.data.annotation.LastModifiedBy;
+import org.springframework.data.annotation.CreatedBy;
 import com.consorcio.gestion.enums.EstadoReserva;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -28,6 +32,7 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 
 @Entity
+@EntityListeners(AuditingEntityListener.class)
 @Table(name = "reservas_amenities")
 @Data
 @NoArgsConstructor
@@ -85,11 +90,17 @@ public class ReservaAmenity {
     @UpdateTimestamp
     private LocalDateTime updatedAt;
 
-    @ManyToOne
-    @JoinColumn(name = "created_by_id")
+    @CreatedBy
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "created_by_id", updatable = false)
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
     private Usuario createdBy;
 
-    @ManyToOne
+    @LastModifiedBy
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "updated_by_id")
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
     private Usuario updatedBy;
 }

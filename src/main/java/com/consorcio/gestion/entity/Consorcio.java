@@ -1,5 +1,10 @@
 package com.consorcio.gestion.entity;
 
+import jakarta.persistence.FetchType;
+import jakarta.persistence.EntityListeners;
+import org.springframework.data.jpa.domain.support.AuditingEntityListener;
+import org.springframework.data.annotation.LastModifiedBy;
+import org.springframework.data.annotation.CreatedBy;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -24,6 +29,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 @Entity
+@EntityListeners(AuditingEntityListener.class)
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
@@ -62,11 +68,17 @@ public class Consorcio {
     @UpdateTimestamp
     private LocalDateTime updatedAt;
 
-    @ManyToOne
-    @JoinColumn(name = "created_by_id")
+    @CreatedBy
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "created_by_id", updatable = false)
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
     private Usuario createdBy;
 
-    @ManyToOne
+    @LastModifiedBy
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "updated_by_id")
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
     private Usuario updatedBy;
 }

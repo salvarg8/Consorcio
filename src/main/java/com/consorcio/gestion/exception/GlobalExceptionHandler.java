@@ -1,5 +1,6 @@
 package com.consorcio.gestion.exception;
 
+import org.springframework.dao.DataIntegrityViolationException;
 import com.consorcio.gestion.dto.ErrorResponseDTO;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
@@ -111,6 +112,18 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponseDTO> handleBadRequest(Exception ex, HttpServletRequest request) {
         log.warn("Petición inválida: {} - URL: {}", ex.getMessage(), request.getRequestURI());
         return badRequest("Los datos enviados no son válidos", request);
+    }
+
+    /** Dos altas simultáneas del mismo dato único: la validación previa no las ve y corta la base. */
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<ErrorResponseDTO> handleDataIntegrity(DataIntegrityViolationException ex, HttpServletRequest request) {
+        log.warn("Restricción de la base: {} - URL: {}", ex.getMostSpecificCause().getMessage(), request.getRequestURI());
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(ErrorResponseDTO.builder()
+                .status(HttpStatus.CONFLICT.value())
+                .error(HttpStatus.CONFLICT.getReasonPhrase())
+                .message("Los datos chocan con otro registro que ya existe")
+                .path(request.getRequestURI())
+                .build());
     }
 
     @ExceptionHandler(MaxUploadSizeExceededException.class)

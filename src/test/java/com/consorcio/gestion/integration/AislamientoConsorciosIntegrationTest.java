@@ -17,7 +17,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class AislamientoConsorciosIntegrationTest extends IntegrationTestBase {
 
     private Map<String, Object> consorcio(Long administracionId) {
-        return Map.of("nombre", "Nuevo", "direccion", "Calle 1", "ciudad", "CABA", "cuit", "30-1-1",
+        return Map.of("nombre", "Nuevo", "direccion", "Calle 1", "ciudad", "CABA", "cuit", "30-12345678-9",
                 "administracionId", administracionId);
     }
 
