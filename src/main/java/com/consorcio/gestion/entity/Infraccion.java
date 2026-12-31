@@ -60,7 +60,7 @@ public class Infraccion {
     @Column(nullable = false)
     private EstadoInfraccion estado;
 
-    /** Liquidación en la que se cobra; null si no se incluyó en ninguna. */
+    /** Liquidación en la que se cobra; null si todavía no se incluyó en ninguna publicada. */
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "liquidacion_unidad_id")
     @ToString.Exclude

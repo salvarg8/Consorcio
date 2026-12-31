@@ -15,7 +15,9 @@ import jakarta.persistence.Table;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
+import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
+import lombok.ToString;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.SQLDelete;
 import org.hibernate.annotations.UpdateTimestamp;
@@ -65,6 +67,13 @@ public class ReservaAmenity {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "usuario_creador_id", nullable = false)
     private Usuario usuarioCreador;
+
+    /** Liquidación en la que se cobró; null si todavía no se incluyó en ninguna publicada. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "liquidacion_unidad_id")
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
+    private LiquidacionUnidad liquidacionUnidad;
 
     @Builder.Default
     private boolean activo = true;

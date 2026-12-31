@@ -103,8 +103,6 @@ public class LiquidacionServiceTest {
         when(consorcioRepository.findById(1L)).thenReturn(Optional.of(consorcioEntity));
         when(unidadFuncionalRepository.findAllByConsorcioIdAndActivaTrue(1L)).thenReturn(List.of(uf1, uf2));
 
-        when(infraccionRepository.sumTotalForUnitInPeriod(anyLong(), any(), any(), any())).thenReturn(BigDecimal.ZERO);
-        when(reservaAmenityRepository.sumTotalForUnitInPeriod(anyLong(), any(), any(), any())).thenReturn(BigDecimal.ZERO);
 
         LiquidacionMensual savedLiquidacion = LiquidacionMensual.builder()
                 .id(1L)
@@ -184,8 +182,6 @@ public class LiquidacionServiceTest {
         when(liquidacionMensualRepository.findById(1L)).thenReturn(Optional.of(liquidacion));
         uf1.setCoeficiente(BigDecimal.ONE);
         when(unidadFuncionalRepository.findAllByConsorcioIdAndActivaTrue(1L)).thenReturn(List.of(uf1));
-        when(infraccionRepository.sumTotalForUnitInPeriod(anyLong(), any(), any(), any())).thenReturn(BigDecimal.ZERO);
-        when(reservaAmenityRepository.sumTotalForUnitInPeriod(anyLong(), any(), any(), any())).thenReturn(BigDecimal.ZERO);
         when(pagoPendienteRepository.existsByUnidadFuncionalIdAndConcepto(anyLong(), anyString())).thenReturn(false);
 
         LiquidacionMensualResponseDTO response = liquidacionService.publicar(1L, consorcioEntity.getId(), true, null);

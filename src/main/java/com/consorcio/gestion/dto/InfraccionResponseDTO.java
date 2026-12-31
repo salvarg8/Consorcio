@@ -18,6 +18,7 @@ public record InfraccionResponseDTO(
         EstadoInfraccion estado,
         Long consorcioId,
         /** Período de la liquidación que la cobra, o null. */
-        String periodoLiquidado
+        String periodoLiquidado,
+        boolean seSaldaConExpensas
 ) {
 }

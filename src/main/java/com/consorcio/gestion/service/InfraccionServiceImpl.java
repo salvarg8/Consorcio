@@ -67,7 +67,7 @@ public class InfraccionServiceImpl implements InfraccionService {
             throw new BusinessException("La infracción ya se encuentra en el estado " + request.estado());
         }
 
-        if (infraccion.getLiquidacionUnidad() != null) {
+        if (InfraccionMapper.seSaldaConExpensas(infraccion)) {
             throw new BusinessException("La multa ya se incluyó en la liquidación "
                     + infraccion.getLiquidacionUnidad().getLiquidacionMensual().getPeriodo()
                     + ": queda pagada al registrar el pago de esas expensas");

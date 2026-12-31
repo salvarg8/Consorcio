@@ -10,7 +10,6 @@ import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
-import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.List;
@@ -48,14 +47,7 @@ public interface ReservaAmenityRepository extends JpaRepository<ReservaAmenity, 
     Page<ReservaAmenity> findDelUsuario(@Param("usuarioId") Long usuarioId, @Param("consorcioId") Long consorcioId,
                                         Pageable pageable);
 
-    @Query("SELECT COALESCE(SUM(r.amenity.costo), 0) FROM ReservaAmenity r " +
-            "WHERE r.unidadFuncional.id = :unidadId " +
-            "AND r.fecha BETWEEN :startDate AND :endDate " +
-            "AND r.estado = :estado")
-    BigDecimal sumTotalForUnitInPeriod(
-            @Param("unidadId") Long unidadId,
-            @Param("startDate") LocalDate startDate,
-            @Param("endDate") LocalDate endDate,
-            @Param("estado") EstadoReserva estado
-    );
+    @Query("SELECT r FROM ReservaAmenity r JOIN FETCH r.amenity WHERE r.unidadFuncional.consorcio.id = :consorcioId "
+            + "AND r.estado = EstadoReserva.CONFIRMADA AND r.liquidacionUnidad IS NULL AND r.fecha <= :hasta")
+    List<ReservaAmenity> findSinLiquidar(@Param("consorcioId") Long consorcioId, @Param("hasta") LocalDate hasta);
 }

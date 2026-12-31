@@ -59,6 +59,10 @@ public class LiquidacionUnidad {
     @Column(name = "total_pagar", nullable = false)
     private BigDecimal totalPagar;
 
+    /** false si se publicó sin crear el pago: sus multas se saldan a mano. */
+    @Column(name = "pago_generado")
+    private Boolean pagoGenerado;
+
     @Builder.Default
     private boolean activo = true;
 
