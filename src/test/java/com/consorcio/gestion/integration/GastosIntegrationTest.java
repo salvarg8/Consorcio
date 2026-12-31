@@ -54,7 +54,7 @@ class GastosIntegrationTest extends IntegrationTestBase {
     }
 
     private String liquidacion(String ruta) {
-        return "/liquidaciones" + ruta + "?consorcioId=" + consorcioA.getId();
+        return "/settlements" + ruta + "?consorcioId=" + consorcioA.getId();
     }
 
     @Test
@@ -65,7 +65,7 @@ class GastosIntegrationTest extends IntegrationTestBase {
         fondo.put("pagador", "INQUILINO");
         crear(fondo);
 
-        JsonNode borrador = data(post(adminA, liquidacion("/generar"), Map.of("periodo", PERIODO)).andExpect(status().isCreated()));
+        JsonNode borrador = data(post(adminA, liquidacion("/generate"), Map.of("periodo", PERIODO)).andExpect(status().isCreated()));
         assertEquals(1600.01, borrador.get("gastoComunMes").asDouble());
         double ordinarias = 0;
         double total = 0;
@@ -82,17 +82,17 @@ class GastosIntegrationTest extends IntegrationTestBase {
 
     @Test
     void sinGastosNoSeLiquida() throws Exception {
-        post(adminA, liquidacion("/generar"), Map.of("periodo", PERIODO)).andExpect(status().isBadRequest());
+        post(adminA, liquidacion("/generate"), Map.of("periodo", PERIODO)).andExpect(status().isBadRequest());
     }
 
     @Test
     void publicadoElMesSusGastosQuedanCerrados() throws Exception {
         long id = crear(gasto(1000, "ORDINARIO")).get("id").asLong();
-        long borrador = data(post(adminA, liquidacion("/generar"), Map.of("periodo", PERIODO))).get("id").asLong();
+        long borrador = data(post(adminA, liquidacion("/generate"), Map.of("periodo", PERIODO))).get("id").asLong();
 
         // Mismo total, otro tipo: el borrador igual quedó viejo.
         put(adminA, "/expenses/" + id, gasto(1000, "EXTRAORDINARIO")).andExpect(status().isOk());
-        String publicar = liquidacion("/" + borrador + "/publicar");
+        String publicar = liquidacion("/" + borrador + "/publish");
         post(adminA, publicar, Map.of("generarPagosPendientes", true)).andExpect(status().isBadRequest());
         put(adminA, liquidacion("/" + borrador), null).andExpect(status().isOk());
         post(adminA, publicar, Map.of("generarPagosPendientes", true)).andExpect(status().isOk());
@@ -106,7 +106,7 @@ class GastosIntegrationTest extends IntegrationTestBase {
         put(adminA, "/expenses/" + abierto, gasto(1, "ORDINARIO")).andExpect(status().isBadRequest());
         delete(adminA, "/expenses/" + abierto).andExpect(status().isOk());
 
-        get(inquilinoA, "/me/liquidaciones").andExpect(jsonPath("$.data.content[0].totalExtraordinarias").value(500.0));
+        get(inquilinoA, "/me/settlements").andExpect(jsonPath("$.data.content[0].totalExtraordinarias").value(500.0));
     }
 
     @Test

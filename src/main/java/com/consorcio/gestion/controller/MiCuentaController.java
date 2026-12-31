@@ -77,7 +77,7 @@ public class MiCuentaController {
                 miCuentaService.findInfracciones(consorcioId, pageable), "Infracciones obtenidas exitosamente"));
     }
 
-    @GetMapping("/liquidaciones")
+    @GetMapping("/settlements")
     public ResponseEntity<ApiResponseDTO<Page<MiLiquidacionDTO>>> findLiquidaciones(Pageable pageable) {
         Long consorcioId = securityService.getConsorcioIdForCurrentUser();
         return ResponseEntity.ok(ApiResponseDTO.success(

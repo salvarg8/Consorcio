@@ -24,16 +24,16 @@ class CicloLiquidacionIntegrationTest extends IntegrationTestBase {
     private PagoPendienteService pagoPendienteService;
 
     private String url(String ruta) {
-        return "/liquidaciones" + ruta + "?consorcioId=" + consorcioA.getId();
+        return "/settlements" + ruta + "?consorcioId=" + consorcioA.getId();
     }
 
     private long generar(Object gasto) throws Exception {
         cargarGasto(periodo, gasto);
-        return data(post(adminA, url("/generar"), Map.of("periodo", periodo)).andExpect(status().isCreated())).get("id").asLong();
+        return data(post(adminA, url("/generate"), Map.of("periodo", periodo)).andExpect(status().isCreated())).get("id").asLong();
     }
 
     private ResultActions publicar(long id, LocalDate vencimiento) throws Exception {
-        return post(adminA, url("/" + id + "/publicar"),
+        return post(adminA, url("/" + id + "/publish"),
                 Map.of("generarPagosPendientes", true, "fechaVencimiento", vencimiento));
     }
 
@@ -119,12 +119,12 @@ class CicloLiquidacionIntegrationTest extends IntegrationTestBase {
 
     private long generarMes(YearMonth mes) throws Exception {
         cargarGasto(mes, 1000);
-        return data(post(adminA, url("/generar"), Map.of("periodo", mes.toString()))
+        return data(post(adminA, url("/generate"), Map.of("periodo", mes.toString()))
                 .andExpect(status().isCreated())).get("id").asLong();
     }
 
     private void publicarMes(YearMonth mes, boolean conPagos) throws Exception {
-        post(adminA, url("/" + generarMes(mes) + "/publicar"), Map.of("generarPagosPendientes", conPagos))
+        post(adminA, url("/" + generarMes(mes) + "/publish"), Map.of("generarPagosPendientes", conPagos))
                 .andExpect(status().isOk());
     }
 

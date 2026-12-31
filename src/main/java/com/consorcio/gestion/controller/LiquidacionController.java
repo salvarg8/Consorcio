@@ -31,7 +31,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 @RestController
-@RequestMapping("/api/v1/liquidaciones")
+@RequestMapping("/api/v1/settlements")
 @RequiredArgsConstructor
 public class LiquidacionController {
 
@@ -39,7 +39,7 @@ public class LiquidacionController {
     private final ExpensaService expensaService;
     private final SecurityService securityService;
 
-    @PostMapping("/generar")
+    @PostMapping("/generate")
     @PreAuthorize("hasRole('ADMIN') or hasRole('ENCARGADO')")
     public ResponseEntity<ApiResponseDTO<LiquidacionMensualResponseDTO>> generarLiquidacion(
             @RequestParam("consorcioId") Long consorcioId,
@@ -53,7 +53,7 @@ public class LiquidacionController {
         );
     }
 
-    @PostMapping("/{id}/publicar")
+    @PostMapping("/{id}/publish")
     @PreAuthorize("hasRole('ADMIN') or hasRole('ENCARGADO')")
     public ResponseEntity<ApiResponseDTO<LiquidacionMensualResponseDTO>> publicarLiquidacion(
             @PathVariable("id") Long id,
@@ -96,7 +96,7 @@ public class LiquidacionController {
         return ResponseEntity.ok(ApiResponseDTO.success(null, "Borrador anulado con éxito"));
     }
 
-    @GetMapping("/unidades/{id}/pdf")
+    @GetMapping("/units/{id}/pdf")
     @PreAuthorize("hasAnyRole('ADMIN', 'ENCARGADO') or @securityService.isExpensaOfOwnUnit(#id)")
     public ResponseEntity<byte[]> descargarExpensa(@PathVariable("id") Long id) {
         ExpensaPdf pdf = expensaService.getPdf(id, securityService.getConsorcioIdForCurrentUser());

@@ -56,19 +56,19 @@ class AislamientoConsorciosIntegrationTest extends IntegrationTestBase {
     void liquidacionesDeOtroConsorcioDevuelven403() throws Exception {
         String ajeno = "?consorcioId=" + consorcioB.getId();
         for (Usuario usuario : List.of(adminA, encargadoA)) {
-            post(usuario, "/liquidaciones/generar" + ajeno, Map.of("periodo", "2026-01"))
+            post(usuario, "/settlements/generate" + ajeno, Map.of("periodo", "2026-01"))
                     .andExpect(status().isForbidden());
-            get(usuario, "/liquidaciones/2026-01" + ajeno).andExpect(status().isForbidden());
-            post(usuario, "/liquidaciones/1/publicar" + ajeno, Map.of("generarPagosPendientes", true))
+            get(usuario, "/settlements/2026-01" + ajeno).andExpect(status().isForbidden());
+            post(usuario, "/settlements/1/publish" + ajeno, Map.of("generarPagosPendientes", true))
                     .andExpect(status().isForbidden());
         }
     }
 
     @Test
     void encargadoSoloAccedeASuConsorcioAunqueSeaLaMismaAdministracion() throws Exception {
-        get(adminA, "/liquidaciones/2026-01?consorcioId=" + consorcioA2.getId()).andExpect(status().isNotFound());
-        get(encargadoA, "/liquidaciones/2026-01?consorcioId=" + consorcioA.getId()).andExpect(status().isNotFound());
-        get(encargadoA, "/liquidaciones/2026-01?consorcioId=" + consorcioA2.getId()).andExpect(status().isForbidden());
+        get(adminA, "/settlements/2026-01?consorcioId=" + consorcioA2.getId()).andExpect(status().isNotFound());
+        get(encargadoA, "/settlements/2026-01?consorcioId=" + consorcioA.getId()).andExpect(status().isNotFound());
+        get(encargadoA, "/settlements/2026-01?consorcioId=" + consorcioA2.getId()).andExpect(status().isForbidden());
     }
 
     @Test
@@ -79,7 +79,7 @@ class AislamientoConsorciosIntegrationTest extends IntegrationTestBase {
             em.persist(ajena);
             return ajena.getId();
         });
-        post(adminA, "/liquidaciones/" + id + "/publicar?consorcioId=" + consorcioA.getId(),
+        post(adminA, "/settlements/" + id + "/publish?consorcioId=" + consorcioA.getId(),
                 Map.of("generarPagosPendientes", true)).andExpect(status().isNotFound());
     }
 

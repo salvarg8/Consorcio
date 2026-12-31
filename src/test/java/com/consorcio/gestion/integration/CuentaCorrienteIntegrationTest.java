@@ -125,11 +125,11 @@ class CuentaCorrienteIntegrationTest extends IntegrationTestBase {
         String periodo = hoy.toString().substring(0, 7);
         cargarGasto(periodo, 1000);
         String consorcio = "?consorcioId=" + consorcioA.getId();
-        long id = data(post(adminA, "/liquidaciones/generar" + consorcio, Map.of("periodo", periodo))).get("id").asLong();
-        post(adminA, "/liquidaciones/" + id + "/publicar" + consorcio, Map.of("generarPagosPendientes", true,
+        long id = data(post(adminA, "/settlements/generate" + consorcio, Map.of("periodo", periodo))).get("id").asLong();
+        post(adminA, "/settlements/" + id + "/publish" + consorcio, Map.of("generarPagosPendientes", true,
                 "fechaVencimiento", hoy.plusDays(10))).andExpect(status().isOk());
 
-        get(propietarioA, "/me/liquidaciones").andExpect(jsonPath("$.data.content[0].saldoAnterior").value(-600.0))
+        get(propietarioA, "/me/settlements").andExpect(jsonPath("$.data.content[0].saldoAnterior").value(-600.0))
                 .andExpect(jsonPath("$.data.content[0].totalPagar").value(550.0));
         assertEquals(-50, saldoCuenta());
         get(propietarioA, "/me/infractions").andExpect(jsonPath("$.data.content[0].estado").value("PAGADA"));
@@ -279,8 +279,8 @@ class CuentaCorrienteIntegrationTest extends IntegrationTestBase {
         String periodo = hoy.toString().substring(0, 7);
         cargarGasto(periodo, 1000);
         String consorcio = "?consorcioId=" + consorcioA.getId();
-        long id = data(post(adminA, "/liquidaciones/generar" + consorcio, Map.of("periodo", periodo))).get("id").asLong();
-        post(adminA, "/liquidaciones/" + id + "/publicar" + consorcio, Map.of("generarPagosPendientes", true,
+        long id = data(post(adminA, "/settlements/generate" + consorcio, Map.of("periodo", periodo))).get("id").asLong();
+        post(adminA, "/settlements/" + id + "/publish" + consorcio, Map.of("generarPagosPendientes", true,
                 "fechaVencimiento", hoy.plusDays(10))).andExpect(status().isOk());
         double total = saldoCuenta();
         JsonNode recibo = cobrar(unidadA, total, hoy);
