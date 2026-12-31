@@ -1,0 +1,11 @@
+package com.consorcio.gestion.dto;
+
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotBlank;
+
+public record RecuperarClaveRequestDTO(
+        @NotBlank(message = "El email no puede estar vacío")
+        @Email(message = "El formato del email es inválido")
+        String email
+) {
+}

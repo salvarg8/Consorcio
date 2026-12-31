@@ -43,6 +43,9 @@ public class UsuarioServiceTest {
     @Mock
     private PasswordEncoder passwordEncoder;
 
+    @Mock
+    private AccesoService accesoService;
+
     @Spy
     private UsuarioMapper usuarioMapper;
 

@@ -72,9 +72,10 @@ openssl rand -base64 48
 
 Opcionales en todos los perfiles:
 - `JPA_DDL_AUTO` (Por defecto: `validate`; las tablas las crean las migraciones)
-- `JWT_EXPIRATION` (Por defecto: `86400000` -> 24h)
+- `JWT_EXPIRATION` (Por defecto: `900000` -> 15 minutos): el front renueva el token solo, hasta 30 días
+- `APP_URL` (Por defecto: `http://localhost:5173`): dirección pública del front, para los links de los emails
 - `ADMIN_EMAIL`, `ADMIN_PASSWORD` (mínimo 8 caracteres), `ADMIN_NOMBRE`, `ADMIN_APELLIDO`, `ADMINISTRACION_NOMBRE`, `CONSORCIO_NOMBRE`: alta inicial, solo con la base sin usuarios
-- `MAIL_HOST`, `MAIL_PORT` (587, con STARTTLS), `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM` (por defecto, el usuario): casilla desde la que se mandan las expensas en PDF al propietario y al inquilino cuando se publica una liquidación. Sin `MAIL_HOST` no se manda nada. Los errores de envío quedan en el log y no frenan la publicación.
+- `MAIL_HOST`, `MAIL_PORT` (587, con STARTTLS), `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM` (por defecto, el usuario): casilla desde la que se mandan las invitaciones, los links para recuperar la contraseña y las expensas en PDF al propietario y al inquilino cuando se publica una liquidación. Sin `MAIL_HOST` no se manda nada. Los errores de envío quedan en el log y no frenan la publicación.
 - `CORS_ALLOWED_ORIGINS` (Opcional: orígenes del front separados por coma, solo si se sirve desde otro dominio)
 
 Para elegir sobre qué consorcio opera cada petición se envía el header `X-Consorcio-Id`. Sin él se usa el primero asignado al usuario.
@@ -100,7 +101,7 @@ El sitio queda en `http://localhost:8081`. Usa su propia base, en el volumen `co
 
 #### Despliegue
 1. Cloná los dos repositorios en el servidor y completá `.env` con claves nuevas.
-2. Levantá todo con `docker compose up -d --build`.
+2. Definí `APP_URL` con la dirección pública del sitio y levantá todo con `docker compose up -d --build`.
 3. El sitio solo escucha en el propio servidor: poné adelante un proxy con HTTPS (Caddy, Nginx) que apunte a `127.0.0.1:8081` y mande `Host` y `X-Forwarded-Proto`.
 4. Después del primer ingreso, sacá `ADMIN_EMAIL` y `ADMIN_PASSWORD` de `.env`.
 5. Para actualizar: backup de la base, `git pull` en los dos repositorios y otra vez el paso 2. Las migraciones corren solas.
@@ -115,7 +116,7 @@ El sitio queda en `http://localhost:8081`. Usa su propia base, en el volumen `co
 ## Endpoints Principales
 Todos los endpoints inician con `/api/v1`. El ID del Consorcio se obtiene implícitamente del Usuario autenticado para garantizar el aislamiento multi-tenant.
 
-- **Auth:** `POST /api/v1/auth/login`
+- **Auth:** `POST /api/v1/auth/login`, `/auth/refresh`, `/auth/logout`, `/auth/forgot-password` y `/auth/reset-password`. Cinco contraseñas incorrectas seguidas bloquean el ingreso de ese email por 15 minutos.
 - **Consorcios:** `GET, POST, PUT, DELETE /api/v1/consorcios`
 - **Users:** `GET, POST, PUT, DELETE /api/v1/users`
 - **Unidades Funcionales:** `GET, POST, PUT, DELETE /api/v1/units`, `PATCH /api/v1/units/{id}/assign-owner/{userId}`, `PATCH /api/v1/units/{id}/assign-tenant/{userId}`, `DELETE /api/v1/units/{id}/owner`, `DELETE /api/v1/units/{id}/tenant`

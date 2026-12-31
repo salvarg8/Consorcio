@@ -1,5 +1,6 @@
 package com.consorcio.gestion.controller;
 
+import com.consorcio.gestion.dto.AuthResponseDTO;
 import com.consorcio.gestion.dto.ApiResponseDTO;
 import com.consorcio.gestion.dto.CambioPasswordRequestDTO;
 import com.consorcio.gestion.dto.InfraccionResponseDTO;
@@ -44,9 +45,9 @@ public class MiCuentaController {
     }
 
     @PutMapping("/password")
-    public ResponseEntity<ApiResponseDTO<Void>> cambiarPassword(@Valid @RequestBody CambioPasswordRequestDTO request) {
-        miCuentaService.cambiarPassword(request);
-        return ResponseEntity.ok(ApiResponseDTO.success(null, "Contraseña actualizada exitosamente"));
+    public ResponseEntity<ApiResponseDTO<AuthResponseDTO>> cambiarPassword(@Valid @RequestBody CambioPasswordRequestDTO request) {
+        return ResponseEntity.ok(ApiResponseDTO.success(
+                miCuentaService.cambiarPassword(request), "Contraseña actualizada exitosamente"));
     }
 
     @GetMapping("/units")

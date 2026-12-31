@@ -1,5 +1,6 @@
 package com.consorcio.gestion.service;
 
+import com.consorcio.gestion.dto.AuthResponseDTO;
 import com.consorcio.gestion.dto.CambioPasswordRequestDTO;
 import com.consorcio.gestion.dto.InfraccionResponseDTO;
 import com.consorcio.gestion.dto.MiLiquidacionDTO;
@@ -18,7 +19,8 @@ public interface MiCuentaService {
 
     UsuarioResponseDTO updatePerfil(PerfilRequestDTO request);
 
-    void cambiarPassword(CambioPasswordRequestDTO request);
+    /** Cierra las demás sesiones y devuelve una nueva para quien hizo el cambio. */
+    AuthResponseDTO cambiarPassword(CambioPasswordRequestDTO request);
 
     Page<UnidadFuncionalResponseDTO> findUnidades(Long consorcioId, Pageable pageable);
 
