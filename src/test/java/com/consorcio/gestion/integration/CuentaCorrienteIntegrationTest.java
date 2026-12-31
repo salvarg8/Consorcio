@@ -15,6 +15,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
+import static org.hamcrest.Matchers.nullValue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -183,6 +184,114 @@ class CuentaCorrienteIntegrationTest extends IntegrationTestBase {
         post(propietarioA, "/collections", cobro).andExpect(status().isForbidden());
         cobro.put("fecha", hoy.plusDays(1));
         post(adminA, "/collections", cobro).andExpect(status().isBadRequest());
+    }
+
+    private JsonNode anular(JsonNode recibo) throws Exception {
+        return data(post(adminA, "/collections/" + recibo.get("id").asLong() + "/void", Map.of("motivo", "Error de carga"))
+                .andExpect(status().isOk()));
+    }
+
+    @Test
+    void anularUnCobroDejaLaDeudaComoSiNuncaSeHubieraRegistrado() throws Exception {
+        tasaDesdeSiempre("3");
+        long id = deuda("Expensa", 1000, hoy.minusDays(30));
+        long otra = deuda("Otra", 100, hoy.plusDays(5));
+        JsonNode recibo = cobrar(unidadA, 1200, hoy.minusDays(20));
+        esperarDeuda(id, 0, 0, "PAGADO");
+        assertEquals(-90, saldoCuenta());
+
+        JsonNode anulado = anular(recibo);
+        assertEquals("Error de carga", anulado.get("anulacion").get("motivo").asText());
+        assertEquals(2, anulado.get("imputaciones").size());
+        esperarDeuda(id, 1000, 30, "VENCIDO");
+        esperarDeuda(otra, 100, 0, "PENDIENTE");
+        get(adminA, "/payments/" + id).andExpect(jsonPath("$.data.fechaPago").value(nullValue()));
+        JsonNode cuenta = cuenta();
+        assertEquals(1130, cuenta.get("saldo").asDouble());
+        assertEquals(5, cuenta.get("movimientos").size());
+
+        post(adminA, "/collections/" + recibo.get("id").asLong() + "/void", Map.of("motivo", "Otra vez"))
+                .andExpect(status().isBadRequest());
+        // El número no se reutiliza.
+        assertEquals(recibo.get("numero").asLong() + 1, cobrar(unidadA, 1130, hoy).get("numero").asLong());
+        assertEquals(0, saldoCuenta());
+    }
+
+    @Test
+    void anularUsaLaTasaQueRegiaEnCadaMomento() throws Exception {
+        tasaDesdeSiempre("6");
+        long id = deuda("Expensa", 1000, hoy.minusDays(30));
+        JsonNode recibo = cobrar(unidadA, 1000, hoy.minusDays(30));
+        // La tasa bajó del 6 % al 3 % hace 10 días, con la deuda ya pagada.
+        tasa(3);
+        tx.executeWithoutResult(s -> em.createQuery("UPDATE TasaMoraAnterior t SET t.hasta = :hasta")
+                .setParameter("hasta", hoy.minusDays(10)).executeUpdate());
+        anular(recibo);
+        esperarDeuda(id, 1000, 50, "VENCIDO");
+        assertEquals(1050, saldoCuenta());
+    }
+
+    @Test
+    void anularIgnoraLosCambiosDeTasaAnterioresALaDeuda() throws Exception {
+        tasa(6);
+        long conRecibo = deuda("Con recibo", 1000, hoy.minusDays(30));
+        JsonNode recibo = cobrar(unidadA, 500, hoy.minusDays(30));
+        anular(recibo);
+        esperarDeuda(conRecibo, 1000, 60, "VENCIDO");
+        assertEquals(1060, saldoCuenta());
+    }
+
+    @Test
+    void anularRespetaLosOtrosRecibosYUsaSuSaldoAFavor() throws Exception {
+        tasaDesdeSiempre("3");
+        long id = deuda("Expensa", 1000, hoy.minusDays(30));
+        JsonNode soloInteres = cobrar(unidadA, 30, hoy);
+        JsonNode capital = cobrar(unidadA, 1010, hoy);
+        esperarDeuda(id, 0, 0, "PAGADO");
+
+        // Vuelven 30 de interés: 10 los cubre el saldo a favor del segundo recibo y 20 quedan sin capital.
+        anular(soloInteres);
+        esperarDeuda(id, 0, 20, "VENCIDO");
+        assertEquals(20, saldoCuenta());
+        get(adminA, "/collections/" + capital.get("id").asLong()).andExpect(jsonPath("$.data.aFavor").value(10.0))
+                .andExpect(jsonPath("$.data.anulacion").value(nullValue()));
+
+        cobrar(unidadA, 5, hoy);
+        esperarDeuda(id, 0, 15, "VENCIDO");
+        cobrar(unidadA, 15, hoy);
+        esperarDeuda(id, 0, 0, "PAGADO");
+        assertEquals(0, saldoCuenta());
+    }
+
+    @Test
+    void anularVuelveADejarPendienteLaMultaDeLaExpensa() throws Exception {
+        post(adminA, "/infractions", Map.of("unidadFuncionalId", unidadA.getId(), "fecha", hoy, "motivo", "Ruidos",
+                "montoPenalizacion", 50)).andExpect(status().isCreated());
+        String periodo = hoy.toString().substring(0, 7);
+        cargarGasto(periodo, 1000);
+        String consorcio = "?consorcioId=" + consorcioA.getId();
+        long id = data(post(adminA, "/liquidaciones/generar" + consorcio, Map.of("periodo", periodo))).get("id").asLong();
+        post(adminA, "/liquidaciones/" + id + "/publicar" + consorcio, Map.of("generarPagosPendientes", true,
+                "fechaVencimiento", hoy.plusDays(10))).andExpect(status().isOk());
+        double total = saldoCuenta();
+        JsonNode recibo = cobrar(unidadA, total, hoy);
+        get(propietarioA, "/me/infractions").andExpect(jsonPath("$.data.content[0].estado").value("PAGADA"));
+        anular(recibo);
+        get(propietarioA, "/me/infractions").andExpect(jsonPath("$.data.content[0].estado").value("PENDIENTE"));
+        assertEquals(total, saldoCuenta());
+    }
+
+    @Test
+    void soloLaAdministracionDelConsorcioAnulaYConMotivo() throws Exception {
+        deuda("Expensa", 1000, hoy);
+        String url = "/collections/" + cobrar(unidadA, 100, hoy).get("id").asLong() + "/void";
+        Map<String, Object> motivo = Map.of("motivo", "Error");
+        for (Usuario usuario : List.of(encargadoA, propietarioA, inquilinoA)) {
+            post(usuario, url, motivo).andExpect(status().isForbidden());
+        }
+        post(adminB, url, motivo).andExpect(status().isNotFound());
+        post(adminA, url, Map.of("motivo", " ")).andExpect(status().isBadRequest());
+        assertEquals(900, saldoCuenta());
     }
 
     @Test

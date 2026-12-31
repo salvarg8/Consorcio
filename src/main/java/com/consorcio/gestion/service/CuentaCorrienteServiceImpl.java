@@ -5,18 +5,22 @@ import com.consorcio.gestion.dto.CobroResponseDTO;
 import com.consorcio.gestion.dto.EstadoCuentaDTO;
 import com.consorcio.gestion.dto.MovimientoDTO;
 import com.consorcio.gestion.entity.Cobro;
+import com.consorcio.gestion.entity.Consorcio;
 import com.consorcio.gestion.entity.Imputacion;
 import com.consorcio.gestion.entity.PagoPendiente;
+import com.consorcio.gestion.entity.TasaMoraAnterior;
 import com.consorcio.gestion.entity.UnidadFuncional;
 import com.consorcio.gestion.enums.EstadoInfraccion;
 import com.consorcio.gestion.enums.EstadoPago;
 import com.consorcio.gestion.enums.TipoMovimiento;
+import com.consorcio.gestion.exception.BusinessException;
 import com.consorcio.gestion.exception.ResourceNotFoundException;
 import com.consorcio.gestion.mapper.CobroMapper;
 import com.consorcio.gestion.repository.CobroRepository;
 import com.consorcio.gestion.repository.ConsorcioRepository;
 import com.consorcio.gestion.repository.InfraccionRepository;
 import com.consorcio.gestion.repository.PagoPendienteRepository;
+import com.consorcio.gestion.repository.TasaMoraAnteriorRepository;
 import com.consorcio.gestion.repository.UnidadFuncionalRepository;
 import com.consorcio.gestion.security.SecurityService;
 import lombok.RequiredArgsConstructor;
@@ -41,6 +45,7 @@ public class CuentaCorrienteServiceImpl implements CuentaCorrienteService {
     private final PagoPendienteRepository pagoPendienteRepository;
     private final UnidadFuncionalRepository unidadFuncionalRepository;
     private final ConsorcioRepository consorcioRepository;
+    private final TasaMoraAnteriorRepository tasaMoraAnteriorRepository;
     private final InfraccionRepository infraccionRepository;
     private final SecurityService securityService;
     private final CobroMapper cobroMapper;
@@ -85,6 +90,42 @@ public class CuentaCorrienteServiceImpl implements CuentaCorrienteService {
         return guardada;
     }
 
+    @Override
+    @Transactional
+    public CobroResponseDTO anularCobro(Long id, String motivo, Long consorcioId) {
+        bloquear(consorcioId);
+        Cobro cobro = getCobro(id, consorcioId);
+        if (cobro.getAnuladoEl() != null) {
+            throw new BusinessException("El recibo ya está anulado");
+        }
+        List<TasaMoraAnterior> tasas = tasaMoraAnteriorRepository.findByConsorcioIdOrderByHastaAscIdAsc(consorcioId);
+        cobro.getImputaciones().forEach(imputacion -> {
+            PagoPendiente deuda = imputacion.getPagoPendiente();
+            // Una deuda cargada con vencimiento viejo usa desde el principio la tasa que regía al cargarla.
+            Mora.reponer(deuda, imputacion, tasas.stream()
+                    .filter(tasa -> tasa.getCreatedAt().isAfter(deuda.getCreatedAt())).toList());
+            reabrir(deuda);
+        });
+        cobro.setDisponible(BigDecimal.ZERO);
+        cobro.setAnuladoEl(LocalDate.now());
+        cobro.setMotivoAnulacion(motivo.trim());
+        cobro.setAnuladoPor(securityService.getAuthenticatedUser());
+
+        Long unidadId = cobro.getUnidadFuncional().getId();
+        List<PagoPendiente> impagos = pagoPendienteRepository.findImpagosDeUnidad(unidadId);
+        cobroRepository.findConSaldoAFavor(unidadId)
+                .forEach(otro -> impagos.forEach(deuda -> imputar(otro, deuda, true)));
+        return cobroMapper.toResponseDTO(cobro);
+    }
+
+    private void reabrir(PagoPendiente deuda) {
+        if (deuda.getEstado() == EstadoPago.PAGADO) {
+            cambiarInfracciones(deuda, EstadoInfraccion.PAGADA, EstadoInfraccion.PENDIENTE);
+        }
+        deuda.setEstado(LocalDate.now().isAfter(deuda.getFechaVencimiento()) ? EstadoPago.VENCIDO : EstadoPago.PENDIENTE);
+        deuda.setFechaPago(null);
+    }
+
     private void imputar(Cobro cobro, PagoPendiente deuda, boolean desdeSaldoAFavor) {
         if (cobro.getDisponible().signum() == 0 || deuda.getEstado() == EstadoPago.PAGADO) {
             return;
@@ -97,10 +138,11 @@ public class CuentaCorrienteServiceImpl implements CuentaCorrienteService {
         deuda.setSaldo(deuda.getSaldo().subtract(capital));
         cobro.setDisponible(cobro.getDisponible().subtract(interes).subtract(capital));
         cobro.getImputaciones().add(Imputacion.builder().cobro(cobro).pagoPendiente(deuda)
-                .capital(capital).interes(interes).desdeSaldoAFavor(desdeSaldoAFavor).build());
+                .capital(capital).interes(interes).sinInteresDesde(Mora.desde(deuda))
+                .desdeSaldoAFavor(desdeSaldoAFavor).build());
 
-        // El interés se cobra antes que el capital: sin capital pendiente, la deuda está completa.
-        if (deuda.getSaldo().signum() == 0) {
+        // Tras anular un cobro puede quedar interés sin capital.
+        if (deuda.getSaldo().signum() == 0 && deuda.getInteresPendiente().signum() == 0) {
             saldar(deuda, cobro.getFecha());
         }
     }
@@ -108,18 +150,27 @@ public class CuentaCorrienteServiceImpl implements CuentaCorrienteService {
     private void saldar(PagoPendiente deuda, LocalDate fecha) {
         deuda.setEstado(EstadoPago.PAGADO);
         deuda.setFechaPago(fecha.atStartOfDay());
+        cambiarInfracciones(deuda, EstadoInfraccion.PENDIENTE, EstadoInfraccion.PAGADA);
+    }
+
+    /** Las multas que cobra una expensa se pagan, o se vuelven a deber, junto con ella. */
+    private void cambiarInfracciones(PagoPendiente deuda, EstadoInfraccion de, EstadoInfraccion a) {
         if (deuda.getLiquidacionUnidad() != null) {
-            infraccionRepository
-                    .findByLiquidacionUnidadIdAndEstado(deuda.getLiquidacionUnidad().getId(), EstadoInfraccion.PENDIENTE)
-                    .forEach(infraccion -> infraccion.setEstado(EstadoInfraccion.PAGADA));
+            infraccionRepository.findByLiquidacionUnidadIdAndEstado(deuda.getLiquidacionUnidad().getId(), de)
+                    .forEach(infraccion -> infraccion.setEstado(a));
         }
     }
 
     @Override
     @Transactional
-    public void cerrarIntereses(Long consorcioId) {
-        pagoPendienteRepository.findImpagosDeConsorcio(consorcioId)
-                .forEach(deuda -> Mora.cerrarAl(deuda, LocalDate.now()));
+    public void cambiarTasa(Consorcio consorcio, BigDecimal tasa) {
+        BigDecimal anterior = consorcio.getInteresMensualMora() != null ? consorcio.getInteresMensualMora() : BigDecimal.ZERO;
+        if (anterior.compareTo(tasa) != 0) {
+            LocalDate hoy = LocalDate.now();
+            pagoPendienteRepository.findImpagosDeConsorcio(consorcio.getId()).forEach(deuda -> Mora.cerrarAl(deuda, hoy));
+            tasaMoraAnteriorRepository.save(TasaMoraAnterior.builder().consorcio(consorcio).tasa(anterior).hasta(hoy).build());
+        }
+        consorcio.setInteresMensualMora(tasa);
     }
 
     @Override
@@ -146,6 +197,13 @@ public class CuentaCorrienteServiceImpl implements CuentaCorrienteService {
         Map<Long, BigDecimal> cobrado = new HashMap<>();
         List<Renglon> renglones = new ArrayList<>();
         for (Cobro cobro : cobros) {
+            if (cobro.getAnuladoEl() != null) {
+                renglones.add(new Renglon(cobro.getFecha(), TipoMovimiento.COBRO, "Recibo " + cobro.getNumero() + " (anulado)",
+                        cobro.getMonto().negate(), cobro.getId()));
+                renglones.add(new Renglon(cobro.getAnuladoEl(), TipoMovimiento.ANULACION,
+                        "Anulación del recibo " + cobro.getNumero(), cobro.getMonto(), null));
+                continue;
+            }
             BigDecimal interes = BigDecimal.ZERO;
             for (Imputacion imputacion : cobro.getImputaciones()) {
                 interes = interes.add(imputacion.getInteres());
@@ -201,7 +259,11 @@ public class CuentaCorrienteServiceImpl implements CuentaCorrienteService {
     @Override
     @Transactional(readOnly = true)
     public CobroResponseDTO findCobro(Long id, Long consorcioId) {
-        return cobroRepository.findByIdAndConsorcioId(id, consorcioId).map(cobroMapper::toResponseDTO)
+        return cobroMapper.toResponseDTO(getCobro(id, consorcioId));
+    }
+
+    private Cobro getCobro(Long id, Long consorcioId) {
+        return cobroRepository.findByIdAndConsorcioId(id, consorcioId)
                 .orElseThrow(() -> new ResourceNotFoundException("Recibo no encontrado en este consorcio"));
     }
 

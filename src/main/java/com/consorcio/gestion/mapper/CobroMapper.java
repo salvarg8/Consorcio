@@ -1,5 +1,6 @@
 package com.consorcio.gestion.mapper;
 
+import com.consorcio.gestion.dto.AnulacionDTO;
 import com.consorcio.gestion.dto.CobroResponseDTO;
 import com.consorcio.gestion.dto.ImputacionDTO;
 import com.consorcio.gestion.entity.Cobro;
@@ -22,10 +23,15 @@ public class CobroMapper {
         BigDecimal aplicado = imputaciones.stream()
                 .map(imputacion -> imputacion.capital().add(imputacion.interes()))
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
-        Usuario registradoPor = cobro.getRegistradoPor();
+        AnulacionDTO anulacion = cobro.getAnuladoEl() == null ? null
+                : new AnulacionDTO(cobro.getAnuladoEl(), cobro.getMotivoAnulacion(), nombre(cobro.getAnuladoPor()));
         return new CobroResponseDTO(cobro.getId(), cobro.getNumero(), cobro.getUnidadFuncional().getId(),
                 cobro.getUnidadFuncional().getIdentificador(), cobro.getFecha(), cobro.getMonto(), cobro.getMedio(),
-                cobro.getObservaciones(), registradoPor.getNombre() + " " + registradoPor.getApellido(),
-                imputaciones, cobro.getMonto().subtract(aplicado));
+                cobro.getObservaciones(), nombre(cobro.getRegistradoPor()),
+                imputaciones, cobro.getMonto().subtract(aplicado), anulacion);
+    }
+
+    private String nombre(Usuario usuario) {
+        return usuario.getNombre() + " " + usuario.getApellido();
     }
 }

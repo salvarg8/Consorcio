@@ -18,6 +18,8 @@ public record CobroResponseDTO(
         String observaciones,
         String registradoPor,
         List<ImputacionDTO> imputaciones,
-        BigDecimal aFavor
+        BigDecimal aFavor,
+        /** null si el recibo está vigente. */
+        AnulacionDTO anulacion
 ) {
 }

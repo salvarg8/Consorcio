@@ -1,5 +1,6 @@
 package com.consorcio.gestion.controller;
 
+import com.consorcio.gestion.dto.AnulacionRequestDTO;
 import com.consorcio.gestion.dto.ApiResponseDTO;
 import com.consorcio.gestion.dto.CobroRequestDTO;
 import com.consorcio.gestion.dto.CobroResponseDTO;
@@ -50,6 +51,15 @@ public class CobroController {
         Long consorcioId = securityService.getConsorcioIdForCurrentUser();
         return ResponseEntity.ok(ApiResponseDTO.success(
                 cuentaCorrienteService.findCobro(id, consorcioId), "Recibo obtenido exitosamente"));
+    }
+
+    @PostMapping("/collections/{id}/void")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<ApiResponseDTO<CobroResponseDTO>> anular(@PathVariable Long id,
+                                                                   @Valid @RequestBody AnulacionRequestDTO request) {
+        Long consorcioId = securityService.getConsorcioIdForCurrentUser();
+        return ResponseEntity.ok(ApiResponseDTO.success(
+                cuentaCorrienteService.anularCobro(id, request.motivo(), consorcioId), "Recibo anulado exitosamente"));
     }
 
     @GetMapping("/units/{id}/account")
