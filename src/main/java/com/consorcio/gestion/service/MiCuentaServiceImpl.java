@@ -1,5 +1,6 @@
 package com.consorcio.gestion.service;
 
+import com.consorcio.gestion.dto.AuthResponseDTO;
 import com.consorcio.gestion.dto.CambioPasswordRequestDTO;
 import com.consorcio.gestion.dto.InfraccionResponseDTO;
 import com.consorcio.gestion.dto.MiLiquidacionDTO;
@@ -35,6 +36,7 @@ public class MiCuentaServiceImpl implements MiCuentaService {
 
     private final SecurityService securityService;
     private final PasswordEncoder passwordEncoder;
+    private final AccesoService accesoService;
     private final UsuarioRepository usuarioRepository;
     private final UnidadFuncionalRepository unidadFuncionalRepository;
     private final PagoPendienteRepository pagoPendienteRepository;
@@ -64,13 +66,15 @@ public class MiCuentaServiceImpl implements MiCuentaService {
 
     @Override
     @Transactional
-    public void cambiarPassword(CambioPasswordRequestDTO request) {
+    public AuthResponseDTO cambiarPassword(CambioPasswordRequestDTO request) {
         Usuario usuario = securityService.getAuthenticatedUser();
         if (!passwordEncoder.matches(request.actual(), usuario.getPassword())) {
             throw new BusinessException("La contraseña actual no es correcta");
         }
         usuario.setPassword(passwordEncoder.encode(request.nueva()));
         usuarioRepository.save(usuario);
+        accesoService.revocar(usuario.getId());
+        return accesoService.iniciarSesion(usuario);
     }
 
     @Override

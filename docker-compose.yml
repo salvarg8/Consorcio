@@ -34,6 +34,7 @@ services:
       DB_USERNAME: consorcio
       DB_PASSWORD: ${DB_PASSWORD}
       JWT_SECRET: ${JWT_SECRET:?definila en .env}
+      APP_URL: ${APP_URL:-http://localhost:${WEB_PORT:-8081}}
       ADMIN_EMAIL: ${ADMIN_EMAIL:-}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
       MAIL_HOST: ${MAIL_HOST:-}

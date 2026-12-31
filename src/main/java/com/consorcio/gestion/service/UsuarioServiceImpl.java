@@ -1,5 +1,6 @@
 package com.consorcio.gestion.service;
 
+import java.util.UUID;
 import java.util.Optional;
 import com.consorcio.gestion.dto.UsuarioRequestDTO;
 import com.consorcio.gestion.dto.UsuarioResponseDTO;
@@ -25,14 +26,14 @@ public class UsuarioServiceImpl implements UsuarioService {
     private final UsuarioRepository usuarioRepository;
     private final ConsorcioRepository consorcioRepository;
     private final PasswordEncoder passwordEncoder;
+    private final AccesoService accesoService;
     private final UsuarioMapper usuarioMapper;
     private final UnidadFuncionalRepository unidadFuncionalRepository;
 
     @Transactional
     public UsuarioResponseDTO create(UsuarioRequestDTO request, Long consorcioId) {
-        if (request.password() == null || request.password().isBlank()) {
-            throw new BusinessException("La contraseña es obligatoria");
-        }
+        // Sin contraseña, la elige la persona con el link que recibe por email.
+        boolean invitar = request.password() == null || request.password().isBlank();
         Optional<Usuario> existente = usuarioRepository.findByEmail(request.email());
         if (existente.filter(Usuario::isActivo).isPresent()) {
             throw new BusinessException("El email ya está registrado");
@@ -43,10 +44,13 @@ public class UsuarioServiceImpl implements UsuarioService {
 
         Usuario usuario = existente.map(baja -> reactivar(baja, request))
                 .orElseGet(() -> usuarioMapper.toEntity(request));
-        usuario.setPassword(passwordEncoder.encode(request.password()));
+        usuario.setPassword(passwordEncoder.encode(invitar ? UUID.randomUUID().toString() : request.password()));
         usuario.getConsorcios().add(consorcio);
 
         Usuario saved = usuarioRepository.save(usuario);
+        if (invitar) {
+            accesoService.invitar(saved);
+        }
         return usuarioMapper.toResponseDTO(saved);
     }
 
@@ -90,6 +94,7 @@ public class UsuarioServiceImpl implements UsuarioService {
         
         if (request.password() != null && !request.password().trim().isEmpty()) {
             usuario.setPassword(passwordEncoder.encode(request.password()));
+            accesoService.revocar(id);
         }
 
         return usuarioMapper.toResponseDTO(usuarioRepository.save(usuario));
@@ -100,6 +105,7 @@ public class UsuarioServiceImpl implements UsuarioService {
         Usuario usuario = getUsuarioEntityByConsorcio(id, consorcioId);
         usuario.setActivo(false);
         usuarioRepository.save(usuario);
+        accesoService.revocar(id);
         unidadFuncionalRepository.quitarPropietario(id);
         unidadFuncionalRepository.quitarInquilino(id);
     }
