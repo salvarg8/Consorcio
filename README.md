@@ -71,7 +71,7 @@ openssl rand -base64 48
 > El secreto JWT que figuraba en versiones anteriores de `application.properties` es público: no lo reutilices en ningún entorno.
 
 Opcionales en todos los perfiles:
-- `JPA_DDL_AUTO` (Por defecto: `update`)
+- `JPA_DDL_AUTO` (Por defecto: `validate`; las tablas las crean las migraciones)
 - `JWT_EXPIRATION` (Por defecto: `86400000` -> 24h)
 - `ADMIN_EMAIL`, `ADMIN_PASSWORD` (mínimo 8 caracteres), `ADMIN_NOMBRE`, `ADMIN_APELLIDO`, `ADMINISTRACION_NOMBRE`, `CONSORCIO_NOMBRE`: alta inicial, solo con la base sin usuarios
 - `MAIL_HOST`, `MAIL_PORT` (587, con STARTTLS), `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM` (por defecto, el usuario): casilla desde la que se mandan las expensas en PDF al propietario y al inquilino cuando se publica una liquidación. Sin `MAIL_HOST` no se manda nada. Los errores de envío quedan en el log y no frenan la publicación.
@@ -85,7 +85,25 @@ Desde la raíz del proyecto, con `DB_PASSWORD` definida (en el entorno o en `.en
 mvn spring-boot:run -Dspring-boot.run.profiles=dev
 ```
 En producción se usa `SPRING_PROFILES_ACTIVE=prod` con todas las variables obligatorias.
-Hibernate generará automáticamente las tablas la primera vez (estrategia `update`).
+
+#### Migraciones
+Flyway crea y actualiza las tablas al arrancar, con los archivos de `src/main/resources/db/migration`. Para cambiar el modelo se agrega un archivo nuevo (`V2__descripcion.sql`, `V3__...`); los que ya se aplicaron no se tocan.
+
+**Si tu base es anterior a las migraciones**, hacé un backup y arrancá una sola vez con `JPA_DDL_AUTO=update`: Hibernate agrega lo que falte y la base queda registrada como versión 1. Después sacá la variable.
+
+#### Con Docker
+Levanta la base, la API y el front (clonado al lado de este repositorio, o en `FRONT_DIR`). Necesita `DB_PASSWORD` y `JWT_SECRET` en `.env`, y `ADMIN_EMAIL` y `ADMIN_PASSWORD` para el primer ingreso:
+```bash
+docker compose up -d --build
+```
+El sitio queda en `http://localhost:8081`. Usa su propia base, en el volumen `consorcio_datos`; `docker compose down` la conserva y `docker compose down -v` la borra.
+
+#### Despliegue
+1. Cloná los dos repositorios en el servidor y completá `.env` con claves nuevas.
+2. Levantá todo con `docker compose up -d --build`.
+3. El sitio solo escucha en el propio servidor: poné adelante un proxy con HTTPS (Caddy, Nginx) que apunte a `127.0.0.1:8081` y mande `Host` y `X-Forwarded-Proto`.
+4. Después del primer ingreso, sacá `ADMIN_EMAIL` y `ADMIN_PASSWORD` de `.env`.
+5. Para actualizar: backup de la base, `git pull` en los dos repositorios y otra vez el paso 2. Las migraciones corren solas.
 
 ### 3. Autenticación y Pruebas
 1. Ve a la documentación de **Swagger**: `http://localhost:8080/swagger-ui.html`.

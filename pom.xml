@@ -50,6 +50,16 @@
             <version>2.0.5</version>
         </dependency>
 
+        <!-- Migraciones de la base -->
+        <dependency>
+            <groupId>org.flywaydb</groupId>
+            <artifactId>flyway-core</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.flywaydb</groupId>
+            <artifactId>flyway-mysql</artifactId>
+        </dependency>
+
         <!-- MySQL Driver -->
         <dependency>
             <groupId>com.mysql</groupId>
@@ -166,6 +176,9 @@
                                 <test.db.password>test</test.db.password>
                                 <test.db.driver>org.testcontainers.jdbc.ContainerDatabaseDriver</test.db.driver>
                                 <test.db.dialect>org.hibernate.dialect.MySQLDialect</test.db.dialect>
+                                <!-- El esquema lo crean las migraciones y Hibernate controla que coincida con las entidades. -->
+                                <test.db.flyway>true</test.db.flyway>
+                                <test.db.ddl-auto>validate</test.db.ddl-auto>
                             </systemPropertyVariables>
                         </configuration>
                     </plugin>
