@@ -25,6 +25,8 @@ public class LiquidacionUnidadResponseDTO {
     private BigDecimal totalInfraccionesMes;
     private BigDecimal totalAmenitiesMes;
     private BigDecimal totalPagar;
+    /** Deuda previa con intereses (negativa si era a favor); no está incluida en totalPagar. */
+    private BigDecimal saldoAnterior;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 }

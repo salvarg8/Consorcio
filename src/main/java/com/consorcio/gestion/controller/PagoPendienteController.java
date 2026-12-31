@@ -13,7 +13,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -55,16 +54,6 @@ public class PagoPendienteController {
         PagoPendienteResponseDTO response = pagoPendienteService.findById(id, consorcioId);
         return ResponseEntity.ok(
                 ApiResponseDTO.success(response, "Pago pendiente obtenido exitosamente")
-        );
-    }
-
-    @PatchMapping("/{id}/pay")
-    @PreAuthorize("hasAnyRole('ADMIN', 'ENCARGADO')")
-    public ResponseEntity<ApiResponseDTO<PagoPendienteResponseDTO>> pay(@PathVariable Long id) {
-        Long consorcioId = securityService.getConsorcioIdForCurrentUser();
-        PagoPendienteResponseDTO response = pagoPendienteService.pay(id, consorcioId);
-        return ResponseEntity.ok(
-                ApiResponseDTO.success(response, "Pago procesado exitosamente")
         );
     }
 }

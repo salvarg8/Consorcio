@@ -34,7 +34,10 @@ El proyecto sigue una arquitectura en capas clásica y limpia, con clara separac
 5. **ReservaAmenity:** Relaciona Unidad, Amenity y el Usuario que reserva. Verifica superposiciones de horario.
 6. **Infraccion:** Multas aplicadas a una Unidad.
 7. **Proveedor y Gasto:** Lo que paga el consorcio, por rubro y período, con comprobante adjunto. La liquidación reparte los gastos del mes por coeficiente y separa ordinarias, extraordinarias y fondo de reserva, y qué parte le toca al propietario y cuál al inquilino.
-8. **PagoPendiente:** Deudas (expensas u otros) de una Unidad. Gestiona estados de PENDIENTE, PAGADO y VENCIDO.
+8. **PagoPendiente:** Deudas (expensas u otros) de una Unidad, con su saldo e interés. Gestiona estados de PENDIENTE, PAGADO y VENCIDO.
+9. **Cobro e Imputación:** Dinero recibido de una Unidad, con recibo numerado por consorcio. Cancela primero la deuda más vieja y, en cada una, el interés antes que el capital. Lo que sobra queda a favor y se descuenta de la próxima deuda.
+
+**Mora:** interés simple con la tasa mensual del consorcio (0 % por defecto) en meses de 30 días, sobre el saldo y hasta la fecha del pago. Un cambio de tasa rige desde ese día.
 
 *(Nota: Se emplea Soft Delete lógico en las entidades de ciclo operativo y financiero: `Consorcio`, `Administracion`, `Usuario`, `UnidadFuncional`, `Amenity`, `Infraccion`, `ReservaAmenity`, `PagoPendiente`, `LiquidacionMensual` y `LiquidacionUnidad`. Estas entidades no se eliminan físicamente de la base de datos. La excepción son los borradores de liquidación: al anularlos se borran para liberar el período.)*
 
@@ -93,7 +96,9 @@ Todos los endpoints inician con `/api/v1`. El ID del Consorcio se obtiene implí
 - **Amenities:** `GET, POST, PUT, DELETE /api/v1/amenities`
 - **Reservations:** `GET, POST /api/v1/reservations`, `PATCH /api/v1/reservations/{id}/confirm`, `PATCH /api/v1/reservations/{id}/cancel`
 - **Infractions:** `GET, POST /api/v1/infractions`, `PATCH /api/v1/infractions/{id}/status`
-- **Payments:** `GET, POST /api/v1/payments`, `PATCH /api/v1/payments/{id}/pay`
+- **Payments:** `GET, POST /api/v1/payments`
+- **Cobros:** `GET, POST /api/v1/collections`, `GET /api/v1/collections/{id}` (recibo)
+- **Estado de cuenta:** `GET /api/v1/units/{id}/account`
 - **Disponibilidad de un amenity:** `GET /api/v1/amenities/{id}/availability?desde=2026-01-01&hasta=2026-01-31`
 - **Proveedores:** `GET, POST, PUT, DELETE /api/v1/providers`
 - **Gastos:** `GET, POST, PUT, DELETE /api/v1/expenses`, `POST` (multipart, campo `archivo`) y `GET /api/v1/expenses/{id}/receipt`. Los de un período publicado no se pueden cambiar.

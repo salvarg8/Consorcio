@@ -72,6 +72,7 @@ public class LiquidacionServiceImpl implements LiquidacionService {
     private final ReservaAmenityRepository reservaAmenityRepository;
     private final PagoPendienteRepository pagoPendienteRepository;
     private final ConsorcioRepository consorcioRepository;
+    private final CuentaCorrienteService cuentaCorrienteService;
 
     @Override
     @Transactional
@@ -129,6 +130,7 @@ public class LiquidacionServiceImpl implements LiquidacionService {
     @Transactional
     public LiquidacionMensualResponseDTO publicar(Long id, Long consorcioId, boolean generarPagosPendientes,
                                                   LocalDate fechaVencimiento) {
+        cuentaCorrienteService.bloquear(consorcioId);
         LiquidacionMensual liquidacion = getBorrador(id, consorcioId);
         Cargos cargos = buscarCargos(liquidacion.getPeriodo(), consorcioId);
         verificarVigente(liquidacion, cargos);
@@ -136,11 +138,13 @@ public class LiquidacionServiceImpl implements LiquidacionService {
         LocalDate vencimiento = fechaVencimiento != null
                 ? fechaVencimiento
                 : YearMonth.parse(liquidacion.getPeriodo()).plusMonths(1).atDay(DIA_VENCIMIENTO);
+        completarSaldoAnterior(liquidacion.getLiquidacionesUnidad(), consorcioId);
         for (LiquidacionUnidad detalle : liquidacion.getLiquidacionesUnidad()) {
-            detalle.setPagoGenerado(generarPagosPendientes && generarPago(detalle, vencimiento));
             // Quedan vinculadas a este detalle: así ninguna liquidación posterior las vuelve a cobrar.
             cargos.infraccionesDe(detalle.getUnidadFuncional()).forEach(infraccion -> infraccion.setLiquidacionUnidad(detalle));
             cargos.reservasDe(detalle.getUnidadFuncional()).forEach(reserva -> reserva.setLiquidacionUnidad(detalle));
+            // Va después del vínculo: si el saldo a favor cubre todo, las multas se saldan en el momento.
+            detalle.setPagoGenerado(generarPagosPendientes && generarPago(detalle, vencimiento));
         }
         liquidacion.setCargosVinculados(true);
 
@@ -188,7 +192,7 @@ public class LiquidacionServiceImpl implements LiquidacionService {
         if (pagoPendienteRepository.existsByUnidadFuncionalIdAndConcepto(unidadId, concepto)) {
             return false;
         }
-        pagoPendienteRepository.save(PagoPendiente.builder()
+        cuentaCorrienteService.abrirDeuda(PagoPendiente.builder()
                 .unidadFuncional(detalle.getUnidadFuncional())
                 .concepto(concepto)
                 .monto(detalle.getTotalPagar())
@@ -276,7 +280,14 @@ public class LiquidacionServiceImpl implements LiquidacionService {
             detalle.setTotalAmenitiesMes(amenities);
             detalle.setTotalPagar(expensa.add(infracciones).add(amenities).setScale(2, RoundingMode.HALF_UP));
         }
+        completarSaldoAnterior(detalles, consorcioId);
         return detalles;
+    }
+
+    private void completarSaldoAnterior(List<LiquidacionUnidad> detalles, Long consorcioId) {
+        Map<Long, BigDecimal> saldos = cuentaCorrienteService.getSaldos(consorcioId);
+        detalles.forEach(detalle -> detalle.setSaldoAnterior(
+                saldos.getOrDefault(detalle.getUnidadFuncional().getId(), BigDecimal.ZERO)));
     }
 
     /** Prorratea por separado cada combinación de tipo y pagador, para que todos los subtotales cierren en centavos. */
@@ -329,6 +340,7 @@ public class LiquidacionServiceImpl implements LiquidacionService {
                         .totalInfraccionesMes(lu.getTotalInfraccionesMes())
                         .totalAmenitiesMes(lu.getTotalAmenitiesMes())
                         .totalPagar(lu.getTotalPagar())
+                        .saldoAnterior(lu.getSaldoAnterior())
                         .createdAt(lu.getCreatedAt())
                         .updatedAt(lu.getUpdatedAt())
                         .build())

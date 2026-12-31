@@ -4,6 +4,7 @@ import com.consorcio.gestion.dto.ApiResponseDTO;
 import com.consorcio.gestion.dto.ConsorcioRequestDTO;
 import com.consorcio.gestion.dto.ConsorcioResponseDTO;
 import com.consorcio.gestion.service.ConsorcioService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -49,7 +50,7 @@ public class ConsorcioController {
 
     @PostMapping
     @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<ApiResponseDTO<ConsorcioResponseDTO>> createConsorcio(@RequestBody ConsorcioRequestDTO requestDTO) {
+    public ResponseEntity<ApiResponseDTO<ConsorcioResponseDTO>> createConsorcio(@Valid @RequestBody ConsorcioRequestDTO requestDTO) {
         ConsorcioResponseDTO consorcio = consorcioService.createConsorcio(requestDTO);
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(ApiResponseDTO.created(consorcio, "Consorcio creado exitosamente"));
@@ -58,7 +59,7 @@ public class ConsorcioController {
     @PutMapping("/{id}")
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<ApiResponseDTO<ConsorcioResponseDTO>> updateConsorcio(
-            @PathVariable Long id, @RequestBody ConsorcioRequestDTO requestDTO) {
+            @PathVariable Long id, @Valid @RequestBody ConsorcioRequestDTO requestDTO) {
         ConsorcioResponseDTO consorcio = consorcioService.updateConsorcio(id, requestDTO);
         return ResponseEntity.ok(ApiResponseDTO.success(consorcio, "Consorcio actualizado exitosamente"));
     }

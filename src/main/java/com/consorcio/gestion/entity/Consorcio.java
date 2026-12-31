@@ -18,6 +18,7 @@ import org.hibernate.annotations.SQLDelete;
 import org.hibernate.annotations.UpdateTimestamp;
 import org.hibernate.annotations.Where;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -38,6 +39,10 @@ public class Consorcio {
     private String direccion;
     private String ciudad;
     private String cuit;
+
+    /** Porcentaje mensual, simple y proporcional a los días de atraso; null o 0 = sin interés. */
+    @Column(name = "interes_mensual_mora", precision = 5, scale = 2)
+    private BigDecimal interesMensualMora;
 
     private boolean activo = true;
 

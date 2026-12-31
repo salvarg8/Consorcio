@@ -69,6 +69,9 @@ public class LiquidacionServiceTest {
     @Mock
     private ConsorcioRepository consorcioRepository;
 
+    @Mock
+    private CuentaCorrienteService cuentaCorrienteService;
+
     @InjectMocks
     private LiquidacionServiceImpl liquidacionService;
 
@@ -207,7 +210,7 @@ public class LiquidacionServiceTest {
 
         assertNotNull(response);
         assertEquals(EstadoLiquidacion.PUBLICADA, response.getEstado());
-        verify(pagoPendienteRepository, times(1)).save(any());
+        verify(cuentaCorrienteService, times(1)).abrirDeuda(any());
         verify(liquidacionMensualRepository, times(1)).save(liquidacion);
     }
 }

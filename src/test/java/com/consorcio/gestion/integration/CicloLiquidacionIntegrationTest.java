@@ -99,7 +99,7 @@ class CicloLiquidacionIntegrationTest extends IntegrationTestBase {
         JsonNode pago = pagoDeUnidadA();
         assertEquals(800, pago.get("monto").asInt());
         assertEquals(hoy.plusDays(5).toString(), pago.get("fechaVencimiento").asText());
-        patch(adminA, "/payments/" + pago.get("id").asLong() + "/pay").andExpect(status().isOk());
+        cobrar(unidadA, 800, hoy);
         get(adminA, "/infractions/" + multa).andExpect(jsonPath("$.data.estado").value("PAGADA"));
     }
 

@@ -31,6 +31,7 @@ public class ConsorcioServiceImpl implements ConsorcioService {
     private final AdministracionRepository administracionRepository;
     private final ConsorcioMapper consorcioMapper;
     private final SecurityService securityService;
+    private final CuentaCorrienteService cuentaCorrienteService;
 
     @Transactional(readOnly = true)
     public List<ConsorcioResponseDTO> getAllConsorcios() {
@@ -66,12 +67,18 @@ public class ConsorcioServiceImpl implements ConsorcioService {
 
     @Transactional
     public ConsorcioResponseDTO updateConsorcio(Long id, ConsorcioRequestDTO requestDTO) {
+        cuentaCorrienteService.bloquear(id);
         Consorcio consorcio = getConsorcioDeMiAdministracion(id);
 
         consorcio.setNombre(requestDTO.nombre());
         consorcio.setDireccion(requestDTO.direccion());
         consorcio.setCiudad(requestDTO.ciudad());
         consorcio.setCuit(requestDTO.cuit());
+        if (requestDTO.interesMensualMora() != null) {
+            // Lo devengado hasta hoy se calcula con la tasa vieja; la nueva no es retroactiva.
+            cuentaCorrienteService.cerrarIntereses(id);
+            consorcio.setInteresMensualMora(requestDTO.interesMensualMora());
+        }
         if (requestDTO.administracionId() != null) {
             consorcio.setAdministracion(getMiAdministracion(requestDTO.administracionId()));
         }
