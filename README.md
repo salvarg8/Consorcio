@@ -48,7 +48,7 @@ Crea una base de datos en tu servidor MySQL local:
 ```sql
 CREATE DATABASE consorcio;
 ```
-La aplicación se configura a través de variables de entorno. Puedes configurarlas en tu IDE, crear un archivo `.env` o definirlas a nivel de sistema operativo. Las variables soportadas son:
+La aplicación se configura a través de variables de entorno. Puedes definirlas en tu IDE o en el sistema operativo. Con el perfil `dev` también puedes copiar `.env.example` como `.env` en la raíz del proyecto y completarlo: Git no lo versiona y las variables de entorno tienen prioridad sobre él. Las variables soportadas son:
 
 | Variable | Perfil `dev` | Sin perfil / `prod` |
 |---|---|---|
@@ -73,7 +73,7 @@ Opcionales en todos los perfiles:
 Para elegir sobre qué consorcio opera cada petición se envía el header `X-Consorcio-Id`. Sin él se usa el primero asignado al usuario.
 
 ### 2. Levantar la Aplicación
-Desde la raíz del proyecto, con `DB_PASSWORD` definida, ejecuta:
+Desde la raíz del proyecto, con `DB_PASSWORD` definida (en el entorno o en `.env`), ejecuta:
 ```bash
 mvn spring-boot:run -Dspring-boot.run.profiles=dev
 ```
