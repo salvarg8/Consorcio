@@ -81,7 +81,7 @@ public class UsuarioServiceTest {
 
     @Test
     void create_Exito() {
-        when(usuarioRepository.existsByEmail(anyString())).thenReturn(false);
+        when(usuarioRepository.findByEmail(anyString())).thenReturn(Optional.empty());
         when(consorcioRepository.findById(consorcioId)).thenReturn(Optional.of(consorcio));
         when(passwordEncoder.encode(anyString())).thenReturn("encodedPassword");
         when(usuarioRepository.save(any(Usuario.class))).thenReturn(usuarioEntity);
@@ -96,7 +96,7 @@ public class UsuarioServiceTest {
 
     @Test
     void create_EmailExistente_LanzaBusinessException() {
-        when(usuarioRepository.existsByEmail(anyString())).thenReturn(true);
+        when(usuarioRepository.findByEmail(anyString())).thenReturn(Optional.of(usuarioEntity));
 
         BusinessException exception = assertThrows(BusinessException.class, () -> usuarioService.create(requestDTO, consorcioId));
 

@@ -9,6 +9,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import org.springframework.test.web.servlet.ResultActions;
 import java.util.Map;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
@@ -30,9 +31,18 @@ class CuentaCorrienteIntegrationTest extends IntegrationTestBase {
                 "monto", monto, "fechaVencimiento", vencimiento)).andExpect(status().isCreated())).get("id").asLong();
     }
 
+    private Map<String, Object> datosConsorcio(String nombre) {
+        return new HashMap<>(Map.of("nombre", nombre, "direccion", "Calle 1", "ciudad", "CABA", "cuit", "30-12345678-9"));
+    }
+
+    private ResultActions guardarTasa(Object porcentaje) throws Exception {
+        Map<String, Object> datos = datosConsorcio("A");
+        datos.put("interesMensualMora", porcentaje);
+        return put(adminA, "/consorcios/" + consorcioA.getId(), datos);
+    }
+
     private void tasa(Object porcentaje) throws Exception {
-        put(adminA, "/consorcios/" + consorcioA.getId(), Map.of("nombre", "A", "interesMensualMora", porcentaje))
-                .andExpect(status().isOk());
+        guardarTasa(porcentaje).andExpect(status().isOk());
     }
 
     /** Pone la tasa como si siempre hubiera sido esa, para que corra desde el vencimiento. */
@@ -98,10 +108,9 @@ class CuentaCorrienteIntegrationTest extends IntegrationTestBase {
         esperarDeuda(id, 1000, 20, "VENCIDO");
         // Editar otro dato no toca la tasa.
         tasa(4);
-        put(adminA, "/consorcios/" + consorcioA.getId(), Map.of("nombre", "Otro nombre"))
+        put(adminA, "/consorcios/" + consorcioA.getId(), datosConsorcio("Otro nombre"))
                 .andExpect(jsonPath("$.data.interesMensualMora").value(4.0));
-        put(adminA, "/consorcios/" + consorcioA.getId(), Map.of("nombre", "A", "interesMensualMora", -1))
-                .andExpect(status().isBadRequest());
+        guardarTasa(-1).andExpect(status().isBadRequest());
     }
 
     @Test

@@ -1,5 +1,6 @@
 package com.consorcio.gestion.service;
 
+import com.consorcio.gestion.enums.RolUsuario;
 import com.consorcio.gestion.dto.UnidadFuncionalRequestDTO;
 import com.consorcio.gestion.dto.UnidadFuncionalResponseDTO;
 import com.consorcio.gestion.dto.UsuarioResponseDTO;
@@ -87,6 +88,7 @@ public class UnidadFuncionalServiceTest {
                 .id(2L)
                 .nombre("Maria")
                 .apellido("Gomez")
+                .rol(RolUsuario.PROPIETARIO)
                 .activo(true)
                 .build();
     }

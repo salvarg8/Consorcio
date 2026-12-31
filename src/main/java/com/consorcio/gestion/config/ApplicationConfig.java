@@ -1,5 +1,7 @@
 package com.consorcio.gestion.config;
 
+import org.springframework.security.core.userdetails.UserDetails;
+import com.consorcio.gestion.security.UsuarioPrincipal;
 import com.consorcio.gestion.repository.UsuarioRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
@@ -22,12 +24,7 @@ public class ApplicationConfig {
     @Bean
     public UserDetailsService userDetailsService() {
         return username -> usuarioRepository.findByEmail(username)
-                .map(usuario -> org.springframework.security.core.userdetails.User.builder()
-                        .username(usuario.getEmail())
-                        .password(usuario.getPassword())
-                        .roles(usuario.getRol().name())
-                        .disabled(!usuario.isActivo())
-                        .build())
+                .<UserDetails>map(UsuarioPrincipal::new)
                 .orElseThrow(() -> new UsernameNotFoundException("Usuario no encontrado con el email: " + username));
     }
 

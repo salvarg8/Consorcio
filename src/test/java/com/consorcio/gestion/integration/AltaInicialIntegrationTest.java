@@ -57,7 +57,8 @@ class AltaInicialIntegrationTest {
         mvc.perform(delete("/api/v1/consorcios/" + primero).header("Authorization", token)).andExpect(status().isBadRequest());
 
         mvc.perform(post("/api/v1/consorcios").header("Authorization", token).contentType(MediaType.APPLICATION_JSON)
-                .content(json.writeValueAsString(Map.of("nombre", "Segundo", "administracionId", administracion))))
+                .content(json.writeValueAsString(Map.of("nombre", "Segundo", "direccion", "Calle 2",
+                        "ciudad", "CABA", "cuit", "30-12345678-9", "administracionId", administracion))))
                 .andExpect(status().isCreated());
         // Quedó vinculado al segundo, así que puede eliminar el primero sin perder el acceso.
         mvc.perform(delete("/api/v1/consorcios/" + primero).header("Authorization", token)).andExpect(status().isOk());

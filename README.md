@@ -93,7 +93,7 @@ Todos los endpoints inician con `/api/v1`. El ID del Consorcio se obtiene implí
 - **Auth:** `POST /api/v1/auth/login`
 - **Consorcios:** `GET, POST, PUT, DELETE /api/v1/consorcios`
 - **Users:** `GET, POST, PUT, DELETE /api/v1/users`
-- **Unidades Funcionales:** `GET, POST, PUT, DELETE /api/v1/units`, `PATCH /api/v1/units/{id}/assign-owner/{userId}`, `PATCH /api/v1/units/{id}/assign-tenant/{userId}`
+- **Unidades Funcionales:** `GET, POST, PUT, DELETE /api/v1/units`, `PATCH /api/v1/units/{id}/assign-owner/{userId}`, `PATCH /api/v1/units/{id}/assign-tenant/{userId}`, `DELETE /api/v1/units/{id}/owner`, `DELETE /api/v1/units/{id}/tenant`
 - **Amenities:** `GET, POST, PUT, DELETE /api/v1/amenities`
 - **Reservations:** `GET, POST /api/v1/reservations`, `PATCH /api/v1/reservations/{id}/confirm`, `PATCH /api/v1/reservations/{id}/cancel`
 - **Infractions:** `GET, POST /api/v1/infractions`, `PATCH /api/v1/infractions/{id}/status`

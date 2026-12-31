@@ -1,5 +1,6 @@
 package com.consorcio.gestion.service;
 
+import com.consorcio.gestion.enums.RolUsuario;
 import com.consorcio.gestion.dto.UnidadFuncionalRequestDTO;
 import com.consorcio.gestion.dto.UnidadFuncionalResponseDTO;
 import com.consorcio.gestion.entity.Consorcio;
@@ -99,6 +100,9 @@ public class UnidadFuncionalServiceImpl implements UnidadFuncionalService {
         if (!propietario.isActivo()) {
             throw new BusinessException("No se puede asignar un propietario inactivo");
         }
+        if (propietario.getRol() != RolUsuario.PROPIETARIO) {
+            throw new BusinessException("El usuario debe tener rol Propietario");
+        }
 
         unidad.setPropietario(propietario);
         propietario.getUnidades().add(unidad);
@@ -115,9 +119,27 @@ public class UnidadFuncionalServiceImpl implements UnidadFuncionalService {
         if (!inquilino.isActivo()) {
             throw new BusinessException("No se puede asignar un inquilino inactivo");
         }
+        // Quien es dueño de una unidad puede alquilar otra.
+        if (inquilino.getRol() != RolUsuario.INQUILINO && inquilino.getRol() != RolUsuario.PROPIETARIO) {
+            throw new BusinessException("El usuario debe tener rol Inquilino o Propietario");
+        }
 
         unidad.setInquilino(inquilino);
         inquilino.getUnidades().add(unidad);
+        return unidadFuncionalMapper.toResponseDTO(unidadFuncionalRepository.save(unidad));
+    }
+
+    @Transactional
+    public UnidadFuncionalResponseDTO removeOwner(Long unitId, Long consorcioId) {
+        UnidadFuncional unidad = getUnidadFuncionalEntityByConsorcio(unitId, consorcioId);
+        unidad.setPropietario(null);
+        return unidadFuncionalMapper.toResponseDTO(unidadFuncionalRepository.save(unidad));
+    }
+
+    @Transactional
+    public UnidadFuncionalResponseDTO removeInquilino(Long unitId, Long consorcioId) {
+        UnidadFuncional unidad = getUnidadFuncionalEntityByConsorcio(unitId, consorcioId);
+        unidad.setInquilino(null);
         return unidadFuncionalMapper.toResponseDTO(unidadFuncionalRepository.save(unidad));
     }
 
