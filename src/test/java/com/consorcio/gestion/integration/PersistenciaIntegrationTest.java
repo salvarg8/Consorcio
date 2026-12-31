@@ -60,10 +60,10 @@ class PersistenciaIntegrationTest extends IntegrationTestBase {
 
         String consorcio = "?consorcioId=" + consorcioA.getId();
         cargarGasto(periodo, 10000);
-        long id = data(post(adminA, "/liquidaciones/generar" + consorcio,
+        long id = data(post(adminA, "/settlements/generate" + consorcio,
                 Map.of("periodo", periodo)).andExpect(status().isCreated())).get("id").asLong();
 
-        JsonNode detalles = data(get(adminA, "/liquidaciones/" + periodo + consorcio).andExpect(status().isOk()))
+        JsonNode detalles = data(get(adminA, "/settlements/" + periodo + consorcio).andExpect(status().isOk()))
                 .get("detalles");
         assertEquals(2, detalles.size());
         for (JsonNode detalle : detalles) {
@@ -71,7 +71,7 @@ class PersistenciaIntegrationTest extends IntegrationTestBase {
             assertEquals(esUnidadA ? 11500 : 5000, detalle.get("totalPagar").asInt());
         }
 
-        post(adminA, "/liquidaciones/" + id + "/publicar" + consorcio, Map.of("generarPagosPendientes", true))
+        post(adminA, "/settlements/" + id + "/publish" + consorcio, Map.of("generarPagosPendientes", true))
                 .andExpect(status().isOk());
         get(adminA, "/payments").andExpect(jsonPath("$.data.totalElements").value(2));
     }

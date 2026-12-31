@@ -37,6 +37,13 @@ El proyecto sigue una arquitectura en capas clásica y limpia, con clara separac
 8. **PagoPendiente:** Deudas (expensas u otros) de una Unidad, con su saldo e interés. Gestiona estados de PENDIENTE, PAGADO y VENCIDO.
 9. **Cobro e Imputación:** Dinero recibido de una Unidad, con recibo numerado por consorcio. Cancela primero la deuda más vieja y, en cada una, el interés antes que el capital. Lo que sobra queda a favor y se descuenta de la próxima deuda. Un ADMIN puede anular un cobro: el recibo se conserva como anulado y las deudas vuelven a deberse con el interés que habrían generado.
 
+10. **LiquidacionMensual y LiquidacionUnidad:** Expensas de un mes y lo que le toca a cada unidad.
+
+**Ciclo de una liquidación:**
+1. Se genera un **borrador** con los gastos del período repartidos por coeficiente, más las multas pendientes y las reservas de cada unidad. Los cargos que aparecen después de publicar un mes pasan a la liquidación siguiente.
+2. Mientras es borrador se puede recalcular, si cambiaron los gastos, o anular.
+3. Al **publicarla** queda cerrada: ya no se pueden tocar sus gastos, se generan las deudas de cada unidad si se pidió y se manda la expensa en PDF si hay una casilla configurada.
+
 **Mora:** interés simple con la tasa mensual del consorcio (0 % por defecto) en meses de 30 días, sobre el saldo y hasta la fecha del pago. Un cambio de tasa rige desde ese día.
 
 *(Nota: Se emplea Soft Delete lógico en las entidades de ciclo operativo y financiero: `Consorcio`, `Administracion`, `Usuario`, `UnidadFuncional`, `Amenity`, `Infraccion`, `ReservaAmenity`, `PagoPendiente`, `LiquidacionMensual` y `LiquidacionUnidad`. Estas entidades no se eliminan físicamente de la base de datos. La excepción son los borradores de liquidación: al anularlos se borran para liberar el período.)*
@@ -103,8 +110,8 @@ Todos los endpoints inician con `/api/v1`. El ID del Consorcio se obtiene implí
 - **Disponibilidad de un amenity:** `GET /api/v1/amenities/{id}/availability?desde=2026-01-01&hasta=2026-01-31`
 - **Proveedores:** `GET, POST, PUT, DELETE /api/v1/providers`
 - **Gastos:** `GET, POST, PUT, DELETE /api/v1/expenses`, `POST` (multipart, campo `archivo`) y `GET /api/v1/expenses/{id}/receipt`. Los de un período publicado no se pueden cambiar.
-- **Liquidaciones** (con `?consorcioId=`): `GET /api/v1/liquidaciones`, `GET /api/v1/liquidaciones/{periodo}`, `POST /api/v1/liquidaciones/generar` (toma los gastos del período), `PUT` y `DELETE /api/v1/liquidaciones/{id}` (solo borradores), `POST /api/v1/liquidaciones/{id}/publicar`. PDF de la expensa de una unidad: `GET /api/v1/liquidaciones/unidades/{id}/pdf` (con el `id` del detalle; solo publicadas)
-- **Lo mío (cualquier rol):** `GET, PUT /api/v1/me`, `PUT /api/v1/me/password`, `GET /api/v1/me/units`, `/me/payments`, `/me/reservations`, `/me/infractions`, `/me/liquidaciones`
+- **Liquidaciones** (con `?consorcioId=`): `GET /api/v1/settlements`, `GET /api/v1/settlements/{periodo}`, `POST /api/v1/settlements/generate` (toma los gastos del período), `PUT` y `DELETE /api/v1/settlements/{id}` (solo borradores), `POST /api/v1/settlements/{id}/publish`. PDF de la expensa de una unidad: `GET /api/v1/settlements/units/{id}/pdf` (con el `id` del detalle; solo publicadas)
+- **Lo mío (cualquier rol):** `GET, PUT /api/v1/me`, `PUT /api/v1/me/password`, `GET /api/v1/me/units`, `/me/payments`, `/me/reservations`, `/me/infractions`, `/me/settlements`
 
 
 ## Convenciones de Diseño
@@ -117,7 +124,7 @@ La capa de servicios sigue una política uniforme de **interfaz + implementació
 ### Convención de Naming (Dominio/API)
 Se adopta una convención explícita para evitar ambigüedad:
 - **Dominio interno (entidades, DTOs, servicios):** español de negocio (`Consorcio`, `UnidadFuncional`, `PagoPendiente`, etc.).
-- **API pública (paths REST):** inglés consistente y estable (`/users`, `/units`, `/payments`, etc.).
+- **API pública (paths REST):** inglés consistente y estable (`/users`, `/units`, `/settlements`, etc.). `consorcios` queda en español por ser el nombre del dominio.
 
 Esta combinación es intencional y forma parte del estándar del proyecto.
 

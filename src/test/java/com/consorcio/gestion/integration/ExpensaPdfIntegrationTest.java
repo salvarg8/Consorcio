@@ -55,18 +55,18 @@ class ExpensaPdfIntegrationTest extends IntegrationTestBase {
     }
 
     private String url(String ruta) {
-        return "/liquidaciones" + ruta + "?consorcioId=" + consorcioA.getId();
+        return "/settlements" + ruta + "?consorcioId=" + consorcioA.getId();
     }
 
     private JsonNode generar() throws Exception {
         cargarGasto(periodo, 1000);
         post(adminA, "/infractions", Map.of("unidadFuncionalId", unidadA.getId(), "fecha", hoy, "motivo", "Ruidos molestos",
                 "montoPenalizacion", 300)).andExpect(status().isCreated());
-        return data(post(adminA, url("/generar"), Map.of("periodo", periodo)).andExpect(status().isCreated()));
+        return data(post(adminA, url("/generate"), Map.of("periodo", periodo)).andExpect(status().isCreated()));
     }
 
     private void publicar(JsonNode liquidacion) throws Exception {
-        post(adminA, url("/" + liquidacion.get("id").asLong() + "/publicar"),
+        post(adminA, url("/" + liquidacion.get("id").asLong() + "/publish"),
                 Map.of("generarPagosPendientes", true, "fechaVencimiento", hoy.plusDays(5))).andExpect(status().isOk());
         // Los mails salen en otro hilo: se esperan para que no lleguen durante el test siguiente.
         Set<String> esperados = Set.of(propietarioA.getEmail(), inquilinoA.getEmail(), vecinoA.getEmail());
@@ -79,7 +79,7 @@ class ExpensaPdfIntegrationTest extends IntegrationTestBase {
     private String pdfDeUnidadA(JsonNode liquidacion) {
         for (JsonNode detalle : liquidacion.get("detalles")) {
             if (detalle.get("unidadFuncionalId").asLong() == unidadA.getId()) {
-                return "/liquidaciones/unidades/" + detalle.get("id").asLong() + "/pdf";
+                return "/settlements/units/" + detalle.get("id").asLong() + "/pdf";
             }
         }
         throw new AssertionError("Falta la unidad A");

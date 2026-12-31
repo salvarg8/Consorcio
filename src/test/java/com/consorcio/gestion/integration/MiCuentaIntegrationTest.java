@@ -27,20 +27,20 @@ class MiCuentaIntegrationTest extends IntegrationTestBase {
                 "fecha", hoy, "horaInicio", "10:00", "horaFin", "12:00")).andExpect(status().isCreated());
         post(adminA, "/infractions", Map.of("unidadFuncionalId", unidadA.getId(), "fecha", hoy,
                 "motivo", "Ruidos", "montoPenalizacion", 300)).andExpect(status().isCreated());
-        String liquidaciones = "/liquidaciones/%s?consorcioId=" + consorcioA.getId();
+        String liquidaciones = "/settlements/%s?consorcioId=" + consorcioA.getId();
         cargarGasto(YearMonth.from(hoy), 1000);
-        long id = data(post(adminA, liquidaciones.formatted("generar"),
+        long id = data(post(adminA, liquidaciones.formatted("generate"),
                 Map.of("periodo", YearMonth.from(hoy).toString()))).get("id").asLong();
 
-        get(propietarioA, "/me/liquidaciones").andExpect(jsonPath("$.data.totalElements").value(0));
-        post(adminA, liquidaciones.formatted(id + "/publicar"), Map.of("generarPagosPendientes", true)).andExpect(status().isOk());
+        get(propietarioA, "/me/settlements").andExpect(jsonPath("$.data.totalElements").value(0));
+        post(adminA, liquidaciones.formatted(id + "/publish"), Map.of("generarPagosPendientes", true)).andExpect(status().isOk());
 
         for (Usuario usuario : List.of(propietarioA, inquilinoA)) {
             get(usuario, "/me/units").andExpect(jsonPath("$.data.content[0].identificador").value("1A"));
-            for (String recurso : List.of("units", "payments", "reservations", "infractions", "liquidaciones")) {
+            for (String recurso : List.of("units", "payments", "reservations", "infractions", "settlements")) {
                 get(usuario, "/me/" + recurso).andExpect(status().isOk()).andExpect(jsonPath("$.data.totalElements").value(1));
             }
-            get(usuario, "/me/liquidaciones").andExpect(jsonPath("$.data.content[0].totalPagar").value(800.0));
+            get(usuario, "/me/settlements").andExpect(jsonPath("$.data.content[0].totalPagar").value(800.0));
         }
         get(vecinoA, "/me/units").andExpect(jsonPath("$.data.content[0].identificador").value("1B"));
         for (String recurso : List.of("reservations", "infractions")) {
