@@ -35,34 +35,49 @@ El proyecto sigue una arquitectura en capas clásica y limpia, con clara separac
 6. **Infraccion:** Multas aplicadas a una Unidad.
 7. **PagoPendiente:** Deudas (expensas u otros) de una Unidad. Gestiona estados de PENDIENTE, PAGADO y VENCIDO.
 
-*(Nota: Se emplea Soft Delete lógico en las entidades de ciclo operativo y financiero: `Consorcio`, `Administracion`, `Usuario`, `UnidadFuncional`, `Amenity`, `Infraccion`, `ReservaAmenity`, `PagoPendiente`, `LiquidacionMensual` y `LiquidacionUnidad`. Estas entidades no se eliminan físicamente de la base de datos.)*
+*(Nota: Se emplea Soft Delete lógico en las entidades de ciclo operativo y financiero: `Consorcio`, `Administracion`, `Usuario`, `UnidadFuncional`, `Amenity`, `Infraccion`, `ReservaAmenity`, `PagoPendiente`, `LiquidacionMensual` y `LiquidacionUnidad`. Estas entidades no se eliminan físicamente de la base de datos. La excepción son los borradores de liquidación: al anularlos se borran para liberar el período.)*
 
 ## Cómo Ejecutar el Proyecto
 
 ### 1. Configuración de Base de Datos y Variables de Entorno
 Crea una base de datos en tu servidor MySQL local:
 ```sql
-CREATE DATABASE consorcio_db;
+CREATE DATABASE consorcio;
 ```
 La aplicación se configura a través de variables de entorno. Puedes configurarlas en tu IDE, crear un archivo `.env` o definirlas a nivel de sistema operativo. Las variables soportadas son:
 
-- `DB_URL` (Por defecto: `jdbc:mysql://localhost:3306/consorcio_db?useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true`)
-- `DB_USERNAME` (Por defecto: `root`)
-- `DB_PASSWORD` (Por defecto: vacío)
+| Variable | Perfil `dev` | Sin perfil / `prod` |
+|---|---|---|
+| `DB_URL` | `jdbc:mysql://localhost:3306/consorcio?...` | **Obligatoria** |
+| `DB_USERNAME` | `root` | **Obligatoria** |
+| `DB_PASSWORD` | **Obligatoria** | **Obligatoria** |
+| `JWT_SECRET` | Aleatorio en cada arranque | **Obligatoria** |
+
+Si falta una variable obligatoria, la aplicación no arranca. `JWT_SECRET` va en Base64 y necesita al menos 256 bits; para generarlo:
+```bash
+openssl rand -base64 48
+```
+> El secreto JWT que figuraba en versiones anteriores de `application.properties` es público: no lo reutilices en ningún entorno.
+
+Opcionales en todos los perfiles:
 - `JPA_DDL_AUTO` (Por defecto: `update`)
-- `JWT_SECRET` (Por defecto: un secreto largo pre-generado para entornos locales)
 - `JWT_EXPIRATION` (Por defecto: `86400000` -> 24h)
+- `ADMIN_EMAIL`, `ADMIN_PASSWORD` (mínimo 8 caracteres), `ADMIN_NOMBRE`, `ADMIN_APELLIDO`, `ADMINISTRACION_NOMBRE`, `CONSORCIO_NOMBRE`: alta inicial, solo con la base sin usuarios
+- `CORS_ALLOWED_ORIGINS` (Opcional: orígenes del front separados por coma, solo si se sirve desde otro dominio)
+
+Para elegir sobre qué consorcio opera cada petición se envía el header `X-Consorcio-Id`. Sin él se usa el primero asignado al usuario.
 
 ### 2. Levantar la Aplicación
-Desde la raíz del proyecto, ejecuta:
+Desde la raíz del proyecto, con `DB_PASSWORD` definida, ejecuta:
 ```bash
-mvn spring-boot:run
+mvn spring-boot:run -Dspring-boot.run.profiles=dev
 ```
+En producción se usa `SPRING_PROFILES_ACTIVE=prod` con todas las variables obligatorias.
 Hibernate generará automáticamente las tablas la primera vez (estrategia `update`).
 
 ### 3. Autenticación y Pruebas
 1. Ve a la documentación de **Swagger**: `http://localhost:8080/swagger-ui.html`.
-2. Como la BD estará vacía, debes crear un usuario administrador y un consorcio directamente en BD para iniciar, o bien, temporalmente deshabilitar la seguridad en el endpoint `POST /api/v1/users` y `POST /api/v1/consorcios` para crear el primero.
+2. La primera vez, con la base vacía, arranca la aplicación con `ADMIN_EMAIL` y `ADMIN_PASSWORD` definidas: se crean la administración, el primer consorcio y su administrador. Si ya hay usuarios, no hacen nada y conviene quitarlas.
 3. Haz `POST` a `/api/v1/auth/login` con tus credenciales.
 4. Copia el token JWT de la respuesta.
 5. En Swagger, haz clic en el botón **"Authorize"** y pega tu token.
@@ -78,6 +93,9 @@ Todos los endpoints inician con `/api/v1`. El ID del Consorcio se obtiene implí
 - **Reservations:** `GET, POST /api/v1/reservations`, `PATCH /api/v1/reservations/{id}/confirm`, `PATCH /api/v1/reservations/{id}/cancel`
 - **Infractions:** `GET, POST /api/v1/infractions`, `PATCH /api/v1/infractions/{id}/status`
 - **Payments:** `GET, POST /api/v1/payments`, `PATCH /api/v1/payments/{id}/pay`
+- **Disponibilidad de un amenity:** `GET /api/v1/amenities/{id}/availability?desde=2026-01-01&hasta=2026-01-31`
+- **Liquidaciones** (con `?consorcioId=`): `GET /api/v1/liquidaciones`, `GET /api/v1/liquidaciones/{periodo}`, `POST /api/v1/liquidaciones/generar`, `PUT` y `DELETE /api/v1/liquidaciones/{id}` (solo borradores), `POST /api/v1/liquidaciones/{id}/publicar`
+- **Lo mío (cualquier rol):** `GET, PUT /api/v1/me`, `PUT /api/v1/me/password`, `GET /api/v1/me/units`, `/me/payments`, `/me/reservations`, `/me/infractions`, `/me/liquidaciones`
 
 
 ## Convenciones de Diseño
@@ -94,10 +112,12 @@ Se adopta una convención explícita para evitar ambigüedad:
 
 Esta combinación es intencional y forma parte del estándar del proyecto.
 
-## Pruebas Unitarias
+## Pruebas
 El proyecto cuenta con testing unitario de la capa de Servicios empleando Mockito para aislar las dependencias (Repositorios).
 
 Para correr los tests:
 ```bash
-mvn test
+mvn verify            # unitarios + integración con H2 en memoria
+mvn verify -Pmysql    # lo mismo contra un MySQL real (necesita Docker en marcha)
 ```
+La CI corre las dos variantes en cada push y pull request.

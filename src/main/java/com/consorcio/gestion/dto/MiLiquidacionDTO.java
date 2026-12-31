@@ -1,0 +1,17 @@
+package com.consorcio.gestion.dto;
+
+import java.math.BigDecimal;
+
+/** Lo que le toca a una unidad en una liquidación publicada. */
+public record MiLiquidacionDTO(
+        Long id,
+        String periodo,
+        String unidadFuncionalIdentificador,
+        BigDecimal gastoComunMes,
+        BigDecimal coeficienteAplicado,
+        BigDecimal expensaBaseCalculada,
+        BigDecimal totalInfraccionesMes,
+        BigDecimal totalAmenitiesMes,
+        BigDecimal totalPagar
+) {
+}

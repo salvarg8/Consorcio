@@ -30,7 +30,7 @@ public class ReservaAmenityController {
     private final SecurityService securityService;
 
     @PostMapping
-    @PreAuthorize("hasAnyRole('ADMIN', 'ENCARGADO', 'PROPIETARIO', 'INQUILINO')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'ENCARGADO') or @securityService.isOwnerOrTenantOfUnit(#request.unidadFuncionalId())")
     public ResponseEntity<ApiResponseDTO<ReservaResponseDTO>> create(@Valid @RequestBody ReservaRequestDTO request) {
         Long consorcioId = securityService.getConsorcioIdForCurrentUser();
         ReservaResponseDTO response = reservaService.create(request, consorcioId);
@@ -50,7 +50,7 @@ public class ReservaAmenityController {
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'ENCARGADO', 'PROPIETARIO', 'INQUILINO')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'ENCARGADO') or @securityService.isReservationOfOwnUnit(#id)")
     public ResponseEntity<ApiResponseDTO<ReservaResponseDTO>> findById(@PathVariable Long id) {
         Long consorcioId = securityService.getConsorcioIdForCurrentUser();
         ReservaResponseDTO response = reservaService.findById(id, consorcioId);
@@ -70,7 +70,7 @@ public class ReservaAmenityController {
     }
 
     @PatchMapping("/{id}/cancel")
-    @PreAuthorize("hasAnyRole('ADMIN', 'ENCARGADO', 'PROPIETARIO', 'INQUILINO')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'ENCARGADO') or @securityService.isReservationOfOwnUnit(#id)")
     public ResponseEntity<ApiResponseDTO<ReservaResponseDTO>> cancel(@PathVariable Long id) {
         Long consorcioId = securityService.getConsorcioIdForCurrentUser();
         ReservaResponseDTO response = reservaService.cancel(id, consorcioId);

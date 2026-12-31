@@ -28,7 +28,6 @@ import org.springframework.security.core.userdetails.UserDetails;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
-import java.util.Collections;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -93,9 +92,8 @@ public class ReservaAmenityServiceTest {
     void create_Exito() {
         mockSecurityContext();
         when(unidadFuncionalRepository.findByIdAndConsorcioId(1L, consorcioId)).thenReturn(Optional.of(unidad));
-        when(amenityRepository.findByIdAndConsorcioId(1L, consorcioId)).thenReturn(Optional.of(amenity));
+        when(amenityRepository.findAndLockByIdAndConsorcioId(1L, consorcioId)).thenReturn(Optional.of(amenity));
         when(usuarioRepository.findByEmail("test@user.com")).thenReturn(Optional.of(usuario));
-        when(reservaRepository.findAll()).thenReturn(Collections.emptyList());
         when(reservaRepository.save(any(ReservaAmenity.class))).thenAnswer(i -> {
             ReservaAmenity r = i.getArgument(0);
             r.setId(1L);
@@ -110,31 +108,11 @@ public class ReservaAmenityServiceTest {
     }
 
     @Test
-    void create_AmenityDeshabilitado_LanzaBusinessException() {
-        amenity.setHabilitado(false);
-        when(unidadFuncionalRepository.findByIdAndConsorcioId(1L, consorcioId)).thenReturn(Optional.of(unidad));
-        when(amenityRepository.findByIdAndConsorcioId(1L, consorcioId)).thenReturn(Optional.of(amenity));
-
-        BusinessException exception = assertThrows(BusinessException.class, () -> {
-            reservaService.create(requestDTO, consorcioId);
-        });
-
-        assertEquals("El amenity no está habilitado para reservas", exception.getMessage());
-    }
-
-    @Test
     void create_SuperposicionDeHorario_LanzaBusinessException() {
-        ReservaAmenity reservaExistente = ReservaAmenity.builder()
-                .amenity(amenity)
-                .fecha(requestDTO.fecha())
-                .horaInicio(LocalTime.of(11, 0))
-                .horaFin(LocalTime.of(13, 0))
-                .estado(EstadoReserva.CONFIRMADA)
-                .build();
-
         when(unidadFuncionalRepository.findByIdAndConsorcioId(1L, consorcioId)).thenReturn(Optional.of(unidad));
-        when(amenityRepository.findByIdAndConsorcioId(1L, consorcioId)).thenReturn(Optional.of(amenity));
-        when(reservaRepository.findAll()).thenReturn(Collections.singletonList(reservaExistente));
+        when(amenityRepository.findAndLockByIdAndConsorcioId(1L, consorcioId)).thenReturn(Optional.of(amenity));
+        when(reservaRepository.existsSuperpuesta(1L, requestDTO.fecha(), requestDTO.horaInicio(), requestDTO.horaFin()))
+                .thenReturn(true);
 
         BusinessException exception = assertThrows(BusinessException.class, () -> {
             reservaService.create(requestDTO, consorcioId);

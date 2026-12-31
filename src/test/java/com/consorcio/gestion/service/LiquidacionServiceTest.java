@@ -168,6 +168,7 @@ public class LiquidacionServiceTest {
                 .id(1L)
                 .consorcio(consorcioEntity)
                 .periodo("2023-10")
+                .gastoComunMes(new BigDecimal("4000"))
                 .estado(EstadoLiquidacion.BORRADOR)
                 .liquidacionesUnidad(new ArrayList<>())
                 .build();
@@ -181,9 +182,13 @@ public class LiquidacionServiceTest {
         liquidacion.getLiquidacionesUnidad().add(lu1);
 
         when(liquidacionMensualRepository.findById(1L)).thenReturn(Optional.of(liquidacion));
+        uf1.setCoeficiente(BigDecimal.ONE);
+        when(unidadFuncionalRepository.findAllByConsorcioIdAndActivaTrue(1L)).thenReturn(List.of(uf1));
+        when(infraccionRepository.sumTotalForUnitInPeriod(anyLong(), any(), any(), any())).thenReturn(BigDecimal.ZERO);
+        when(reservaAmenityRepository.sumTotalForUnitInPeriod(anyLong(), any(), any(), any())).thenReturn(BigDecimal.ZERO);
         when(pagoPendienteRepository.existsByUnidadFuncionalIdAndConcepto(anyLong(), anyString())).thenReturn(false);
 
-        LiquidacionMensualResponseDTO response = liquidacionService.publicar(1L, consorcioEntity.getId(), true);
+        LiquidacionMensualResponseDTO response = liquidacionService.publicar(1L, consorcioEntity.getId(), true, null);
 
         assertNotNull(response);
         assertEquals(EstadoLiquidacion.PUBLICADA, response.getEstado());

@@ -66,6 +66,7 @@ public class ReservaAmenity {
     @JoinColumn(name = "usuario_creador_id", nullable = false)
     private Usuario usuarioCreador;
 
+    @Builder.Default
     private boolean activo = true;
 
     @CreationTimestamp

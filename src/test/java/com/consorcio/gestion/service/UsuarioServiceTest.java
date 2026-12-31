@@ -9,6 +9,7 @@ import com.consorcio.gestion.exception.BusinessException;
 import com.consorcio.gestion.exception.ResourceNotFoundException;
 import com.consorcio.gestion.mapper.UsuarioMapper;
 import com.consorcio.gestion.repository.ConsorcioRepository;
+import com.consorcio.gestion.repository.UnidadFuncionalRepository;
 import com.consorcio.gestion.repository.UsuarioRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -35,6 +36,9 @@ public class UsuarioServiceTest {
     
     @Mock
     private ConsorcioRepository consorcioRepository;
+
+    @Mock
+    private UnidadFuncionalRepository unidadFuncionalRepository;
 
     @Mock
     private PasswordEncoder passwordEncoder;

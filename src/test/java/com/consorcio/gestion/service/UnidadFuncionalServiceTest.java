@@ -106,7 +106,6 @@ public class UnidadFuncionalServiceTest {
         );
 
         when(consorcioRepository.findById(1L)).thenReturn(Optional.of(consorcio));
-        when(unidadFuncionalRepository.existsByIdentificadorAndConsorcioId(anyString(), eq(1L))).thenReturn(false);
         when(unidadFuncionalMapper.toEntity(any(UnidadFuncionalRequestDTO.class))).thenReturn(unidadEntity);
         when(unidadFuncionalRepository.save(any(UnidadFuncional.class))).thenReturn(unidadEntity);
         when(unidadFuncionalMapper.toResponseDTO(any(UnidadFuncional.class))).thenReturn(responseDTO);
@@ -123,7 +122,7 @@ public class UnidadFuncionalServiceTest {
         propietario.setActivo(false);
 
         when(unidadFuncionalRepository.findByIdAndConsorcioId(1L, consorcioId)).thenReturn(Optional.of(unidadEntity));
-        when(usuarioRepository.findById(2L)).thenReturn(Optional.of(propietario));
+        when(usuarioRepository.findByIdAndConsorcioId(2L, consorcioId)).thenReturn(Optional.of(propietario));
 
         BusinessException exception = assertThrows(BusinessException.class, () -> unidadFuncionalService.assignOwner(1L, 2L, consorcioId));
 
@@ -157,7 +156,7 @@ public class UnidadFuncionalServiceTest {
 
         when(unidadFuncionalRepository.findByIdAndConsorcioId(1L, consorcioId))
                 .thenReturn(Optional.of(unidadEntity));
-        when(usuarioRepository.findById(2L))
+        when(usuarioRepository.findByIdAndConsorcioId(2L, consorcioId))
                 .thenReturn(Optional.of(propietario));
         when(unidadFuncionalRepository.save(any(UnidadFuncional.class)))
                 .thenReturn(unidadEntity);

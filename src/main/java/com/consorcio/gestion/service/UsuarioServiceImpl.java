@@ -8,6 +8,7 @@ import com.consorcio.gestion.exception.BusinessException;
 import com.consorcio.gestion.exception.ResourceNotFoundException;
 import com.consorcio.gestion.mapper.UsuarioMapper;
 import com.consorcio.gestion.repository.ConsorcioRepository;
+import com.consorcio.gestion.repository.UnidadFuncionalRepository;
 import com.consorcio.gestion.repository.UsuarioRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -24,9 +25,13 @@ public class UsuarioServiceImpl implements UsuarioService {
     private final ConsorcioRepository consorcioRepository;
     private final PasswordEncoder passwordEncoder;
     private final UsuarioMapper usuarioMapper;
+    private final UnidadFuncionalRepository unidadFuncionalRepository;
 
     @Transactional
     public UsuarioResponseDTO create(UsuarioRequestDTO request, Long consorcioId) {
+        if (request.password() == null || request.password().isBlank()) {
+            throw new BusinessException("La contraseña es obligatoria");
+        }
         if (usuarioRepository.existsByEmail(request.email())) {
             throw new BusinessException("El email ya está registrado");
         }
@@ -79,6 +84,8 @@ public class UsuarioServiceImpl implements UsuarioService {
         Usuario usuario = getUsuarioEntityByConsorcio(id, consorcioId);
         usuario.setActivo(false);
         usuarioRepository.save(usuario);
+        unidadFuncionalRepository.quitarPropietario(id);
+        unidadFuncionalRepository.quitarInquilino(id);
     }
 
     protected Usuario getUsuarioEntityByConsorcio(Long id, Long consorcioId) {

@@ -5,9 +5,11 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.LocalDate;
 import java.util.Optional;
 
 public interface PagoPendienteRepository extends JpaRepository<PagoPendiente, Long>, JpaSpecificationExecutor<PagoPendiente> {
@@ -17,6 +19,22 @@ public interface PagoPendienteRepository extends JpaRepository<PagoPendiente, Lo
 
     @Query("SELECT p FROM PagoPendiente p WHERE p.id = :id AND p.unidadFuncional.consorcio.id = :consorcioId")
     Optional<PagoPendiente> findByIdAndConsorcioId(@Param("id") Long id, @Param("consorcioId") Long consorcioId);
+
+    @Query("SELECT p.unidadFuncional.id FROM PagoPendiente p WHERE p.id = :id")
+    Optional<Long> findUnidadFuncionalIdById(@Param("id") Long id);
+
+    @Query("SELECT p FROM PagoPendiente p WHERE p.unidadFuncional.consorcio.id = :consorcioId "
+            + "AND (p.unidadFuncional.propietario.id = :usuarioId OR p.unidadFuncional.inquilino.id = :usuarioId)")
+    Page<PagoPendiente> findDelUsuario(@Param("usuarioId") Long usuarioId, @Param("consorcioId") Long consorcioId, Pageable pageable);
+
+    @Query("SELECT COUNT(p) > 0 FROM PagoPendiente p WHERE p.unidadFuncional.id = :unidadId "
+            + "AND p.estado <> EstadoPago.PAGADO AND p.fechaVencimiento < :hoy")
+    boolean existsDeudaVencida(@Param("unidadId") Long unidadId, @Param("hoy") LocalDate hoy);
+
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("UPDATE PagoPendiente p SET p.estado = EstadoPago.VENCIDO "
+            + "WHERE p.estado = EstadoPago.PENDIENTE AND p.fechaVencimiento < :hoy")
+    int marcarVencidos(@Param("hoy") LocalDate hoy);
 
     boolean existsByUnidadFuncionalIdAndConcepto(Long unidadFuncionalId, String concepto);
 }
